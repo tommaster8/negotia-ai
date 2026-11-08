@@ -21,7 +21,7 @@ from pydantic import BaseModel
 
 from negotia import item_admin, supplier_admin
 from negotia.channels import EmailChannel, email_configured
-from negotia.data import DEFAULT_RULES, ITEMS, load_items, load_rules
+from negotia.data import DEFAULT_RULES, ITEMS, load_items, load_rules, load_suppliers
 from negotia.decision import CRITERIA, explain, rank_deals
 from negotia.discover import find_suppliers
 from negotia.experiment import run_experiment, summarize
@@ -499,6 +499,9 @@ def put_settings(body: dict):
 
 
 # --- research (simulation on the synthetic sample data) -----------------------------
+research_run: dict = {"outcomes": []}
+
+
 class ResearchBody(BaseModel):
     buyers: List[str] = ["hybrid", "accept_first"]
     personas: List[str] = list(PERSONAS)
@@ -510,7 +513,8 @@ def research(body: ResearchBody):
     if "llm" in body.buyers and not llm_available():
         raise HTTPException(503, "סוכן ה-LLM דורש מפתח API")
     personas = [None if p == "market" else p for p in body.personas]
-    rows, _ = run_experiment(body.buyers, personas, body.seeds, TemplateNarrator())
+    rows, outcomes = run_experiment(body.buyers, personas, body.seeds, TemplateNarrator())
+    research_run["outcomes"] = outcomes  # kept in memory for the conversation viewer
 
     def records(df: pd.DataFrame) -> list:
         return df.astype(object).where(pd.notna(df), None).to_dict(orient="records")  # NaN is not valid JSON
@@ -519,4 +523,39 @@ def research(body: ResearchBody):
         "by_buyer": records(summarize(rows, ["buyer"])),
         "by_buyer_persona": records(summarize(rows, ["buyer", "persona"])),
         "runs": len(rows),
+        "scenarios": [{"index": i, "buyer": o.buyer, "persona": o.persona, "seed": o.seed, "sku": o.item.sku,
+                       "description": o.item.description, "suppliers": len(o.results),
+                       "deal": o.recommended is not None,
+                       "supplier": o.recommended.supplier.name if o.recommended else None,
+                       "offer": vars(o.recommended.result.final_offer) if o.recommended else None,
+                       "met_both": bool(o.row()["met_both"])}
+                      for i, o in enumerate(outcomes)],
+    }
+
+
+@app.get("/api/research/scenario/{index}")
+def research_scenario(index: int):
+    """One item from the last experiment: the full conversation with each supplier."""
+    outcomes = research_run["outcomes"]
+    if not 0 <= index < len(outcomes):
+        raise HTTPException(404, "התרחיש לא נמצא. הריצו את הניסוי שוב.")
+    o = outcomes[index]
+    names = {s.supplier_id: s for s in load_suppliers()}
+    scores = {d.supplier.supplier_id: round(d.score, 3) for d in o.ranked}
+    top = o.recommended.supplier.supplier_id if o.recommended else None
+    return {
+        "buyer": o.buyer, "persona": o.persona, "seed": o.seed,
+        "item": vars(o.item),
+        "explanation": o.explanation(),
+        "negotiations": [{
+            "supplier_id": r.supplier_id,
+            "supplier_name": names[r.supplier_id].name if r.supplier_id in names else r.supplier_id,
+            "country": names[r.supplier_id].country if r.supplier_id in names else "",
+            "persona": r.persona, "deal": r.deal, "ended_by": r.ended_by, "rounds": r.rounds,
+            "final_offer": vars(r.final_offer) if r.final_offer else None,
+            "score": scores.get(r.supplier_id), "recommended": r.supplier_id == top,
+            "turns": [{"round": t.round, "speaker": t.speaker, "action": t.action, "message": t.message,
+                       "offer": vars(t.offer) if t.offer else None, "cites": vars(t.cites) if t.cites else None}
+                      for t in r.transcript],
+        } for r in o.results],
     }

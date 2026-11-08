@@ -27,3 +27,16 @@ def test_report_has_thread_reasons_and_comparison(make_engine, monkeypatch):
     assert top["tag"] == cheap["tag"] and top["agreed"] and top["score"] == 1.0
     assert "המלצה" in comp["explanation"]
     assert TestClient(server.app).get("/api/negotiations/9999/report").status_code == 404
+
+
+def test_research_scenario_returns_each_conversation():
+    client = TestClient(server.app)
+    run = client.post("/api/research/run", json={"buyers": ["hybrid_comp"], "personas": ["flexible"], "seeds": 1}).json()
+    assert len(run["scenarios"]) == run["runs"] == 20
+    first = run["scenarios"][0]
+    s = client.get(f"/api/research/scenario/{first['index']}").json()
+    assert s["item"]["sku"] == first["sku"] and len(s["negotiations"]) == first["suppliers"]
+    turns = s["negotiations"][0]["turns"]
+    assert turns[0]["action"] == "rfq" and turns[1]["speaker"] == "supplier" and turns[1]["offer"]
+    assert any(t["cites"] for n in s["negotiations"] for t in n["turns"])  # competition shows in the thread
+    assert client.get("/api/research/scenario/99999").status_code == 404

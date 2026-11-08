@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
 import { pct } from "@/lib/format";
+import { Conversations, type Scenario } from "./conversations";
 
 const BUYERS = [
   { id: "hybrid", label: "היברידי", text: "פונקציית החלטה (Faratin) + LLM שמנסח" },
@@ -42,7 +43,7 @@ type Summary = {
   avg_rounds: number;
   guard_interventions: number;
 };
-type Result = { by_buyer: Summary[]; by_buyer_persona: Summary[]; runs: number };
+type Result = { by_buyer: Summary[]; by_buyer_persona: Summary[]; runs: number; scenarios: Scenario[] };
 
 function Bar({ value }: { value: number }) {
   return (
@@ -197,6 +198,7 @@ export default function ResearchPage() {
                 <ResultTable rows={result.by_buyer_persona} withPersona />
               </CardContent>
             </Card>
+            <Conversations scenarios={result.scenarios} buyerLabel={BUYER_LABEL} personaLabel={PERSONA_LABEL} />
           </>
         ) : (
           <div className="flex items-center gap-3 rounded-xl border border-dashed p-8 text-sm text-muted-foreground">
