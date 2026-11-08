@@ -1,0 +1,21 @@
+sku,description,category,manufacturer,quantity,avg_price,price_spread,min_lead_time_days,need_by_days
+MS20470AD4-6,Universal head rivet 1/8 in,hardware,Fastener Mfr Alpha,5000,0.09,0.02,14,45
+MS20426AD3-5,Countersunk rivet 3/32 in,hardware,Fastener Mfr Alpha,8000,0.07,0.015,14,60
+NAS1149F0363P,Flat washer passivated,hardware,Fastener Mfr Beta,3000,0.18,0.04,21,50
+AN960-10,Flat washer 10,hardware,Fastener Mfr Beta,4000,0.11,0.03,10,30
+MS21042L3,Self-locking nut 10-32,hardware,Fastener Mfr Gamma,2500,0.95,0.20,28,70
+NAS6604-12,Hex head bolt 1/4-28,hardware,Fastener Mfr Gamma,600,6.40,1.20,45,90
+MS24665-132,Cotter pin,hardware,Fastener Mfr Alpha,6000,0.05,0.01,7,21
+NAS1352C3-8,Socket head cap screw,hardware,Fastener Mfr Beta,1200,1.85,0.35,30,60
+MS9068-012,O-ring Viton,hardware,Seal Mfr Delta,2000,0.62,0.15,21,40
+CR3213-4-02,Blind rivet Cherrymax,hardware,Fastener Mfr Gamma,3000,1.45,0.30,35,55
+PR-1782-B2,Fuel tank sealant 6 oz cartridge,chemical,Sealant Mfr Epsilon,400,38.50,6.00,21,35
+PR-1422-B2,Firewall sealant 6 oz cartridge,chemical,Sealant Mfr Epsilon,250,44.00,7.50,28,60
+10P20-44,Epoxy primer kit 1 gal,chemical,Coatings Mfr Zeta,120,265.00,40.00,30,75
+LD-4,Fire resistant hydraulic fluid 1 gal,chemical,Fluids Mfr Eta,300,92.00,12.00,14,30
+JET-OIL-II,Turbine engine oil 1 qt,chemical,Fluids Mfr Theta,800,14.20,2.10,10,25
+ALODINE-1201,Chemical conversion coating 1 gal,chemical,Coatings Mfr Zeta,90,118.00,18.00,21,45
+LOCTITE-242,Threadlocker medium 50 ml,chemical,Adhesives Mfr Iota,500,21.50,3.20,7,20
+EA9394,Structural paste adhesive 1 qt kit,chemical,Adhesives Mfr Iota,60,310.00,45.00,35,80
+MEK-5GAL,Methyl ethyl ketone solvent 5 gal,chemical,Solvents Mfr Kappa,40,145.00,20.00,7,14
+BMS-CLEANER,Aircraft surface cleaner 5 gal,chemical,Solvents Mfr Kappa,70,88.00,11.00,10,40

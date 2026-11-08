@@ -1,0 +1,52 @@
+{
+  "_comment": "Buyer-side rules applied before any negotiation starts (the 'general tool'). Edit freely.",
+  "banned_countries": [
+    "China"
+  ],
+  "require_as9100": true,
+  "min_quality": 3,
+  "max_suppliers_per_item": 3,
+  "_targets_comment": "Used only when the data has no explicit target/red-line columns. Fractions of avg_price.",
+  "target_price_discount": 0.08,
+  "red_line_markup": 0.1,
+  "target_lead_time_buffer_days": 7,
+  "_decision_comment": "Weights for the post-negotiation supplier ranking (TOPSIS). Must sum to 1.",
+  "decision_weights": {
+    "price": 0.45,
+    "lead_time": 0.3,
+    "quality": 0.15,
+    "country_risk": 0.1
+  },
+  "country_risk": {
+    "USA": 0.1,
+    "Germany": 0.1,
+    "France": 0.1,
+    "UK": 0.1,
+    "Israel": 0.2,
+    "India": 0.4,
+    "Turkey": 0.5,
+    "Taiwan": 0.5,
+    "China": 0.9
+  },
+  "default_country_risk": 0.5,
+  "_negotiation_comment": "Escalate to a human when the agreed price uses more than this share of the zone between target and red line.",
+  "max_rounds": 8,
+  "escalation_zone_share": 0.75,
+  "urgent_slack_days": 10,
+  "_sender_comment": "Who the real emails are sent as. Must match what was approved. Required before live negotiations.",
+  "sender": {
+    "org": "Negotia Ai",
+    "name": "Procurement Team",
+    "signature": "Procurement Team\nNegotia Ai"
+  },
+  "_send_policy_comment": "Live email autonomy. Counter-offers at or below target price go out automatically; deals, offers above target, walking away, unclear replies and the first email to each supplier wait for approval.",
+  "send_policy": {
+    "auto_send": true,
+    "daily_cap": 20,
+    "min_gap_minutes": 1,
+    "reminder_after_days": 3,
+    "max_reminders": 2,
+    "watch_interval_minutes": 5,
+    "daily_summary_hour": 8
+  }
+}

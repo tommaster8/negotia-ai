@@ -1,0 +1,13 @@
+supplier_id,name,country,kind,categories,manufacturers,quality,as9100,persona,email
+S01,Supplier 01 (distributor),USA,distributor,hardware;chemical,*,4.5,true,tough,
+S02,Supplier 02 (distributor),Germany,distributor,hardware,*,4.2,true,balanced,
+S03,Supplier 03 (distributor),UK,distributor,chemical,*,4.0,true,flexible,
+S04,Supplier 04 (distributor),Israel,distributor,hardware;chemical,*,3.8,true,balanced,
+S05,Supplier 05 (distributor),India,distributor,hardware,*,3.2,true,flexible,
+S06,Supplier 06 (distributor),China,distributor,hardware;chemical,*,3.0,false,flexible,
+S07,Supplier 07 (manufacturer),USA,manufacturer,hardware,Fastener Mfr Alpha;Fastener Mfr Gamma,4.8,true,tough,
+S08,Supplier 08 (manufacturer),France,manufacturer,hardware,Fastener Mfr Beta;Seal Mfr Delta,4.6,true,slow,
+S09,Supplier 09 (manufacturer),USA,manufacturer,chemical,Sealant Mfr Epsilon;Coatings Mfr Zeta,4.7,true,slow,
+S10,Supplier 10 (distributor),Turkey,distributor,hardware;chemical,*,3.4,true,balanced,
+S11,Supplier 11 (distributor),Taiwan,distributor,hardware,*,3.6,true,tough,
+S12,Supplier 12 (manufacturer),Germany,manufacturer,chemical,Fluids Mfr Eta;Fluids Mfr Theta;Adhesives Mfr Iota;Solvents Mfr Kappa,4.4,true,balanced,

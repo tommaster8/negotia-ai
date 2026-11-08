@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.env
+results/
+data/*.db
+.DS_Store
+.claude/
+
+# Real data stays on this machine: supplier contacts, IAI items, negotiation history
+data/items.csv
+data/suppliers_live.csv
+data/archive/

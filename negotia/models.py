@@ -1,0 +1,81 @@
+"""Core data types shared by every part of the simulator."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import List, Optional
+
+
+@dataclass
+class Item:
+    sku: str
+    description: str
+    category: str
+    manufacturer: str
+    quantity: int
+    avg_price: float
+    price_spread: float
+    min_lead_time_days: int
+    need_by_days: int  # hard deadline: the part must arrive within this many days
+    # Buyer guidelines (set by the buyer, or derived from avg_price by data.build_targets)
+    target_price: float = 0.0
+    red_line_price: float = 0.0
+    target_lead_time_days: int = 0
+
+    @property
+    def slack_days(self) -> int:
+        """How much room there is between the fastest possible delivery and the deadline."""
+        return self.need_by_days - self.min_lead_time_days
+
+
+@dataclass
+class Supplier:
+    supplier_id: str
+    name: str
+    country: str
+    kind: str
+    categories: List[str]
+    manufacturers: List[str]  # ["*"] means carries every manufacturer
+    quality: float
+    as9100: bool
+    persona: str
+    email: str = ""  # real contact address; empty = simulation only
+
+    def carries(self, item: Item) -> bool:
+        if item.category not in self.categories:
+            return False
+        return "*" in self.manufacturers or item.manufacturer in self.manufacturers
+
+
+@dataclass
+class Offer:
+    unit_price: float
+    lead_time_days: int
+
+    def __str__(self) -> str:
+        decimals = 4 if self.unit_price < 1 else 2  # rivets cost cents
+        return f"${self.unit_price:,.{decimals}f}/unit, {self.lead_time_days} days"
+
+
+@dataclass
+class Turn:
+    round: int
+    speaker: str  # "buyer" | "supplier" | "system"
+    action: str  # "offer" | "accept" | "walk_away" | "guard"
+    offer: Optional[Offer]
+    message: str
+    cites: Optional[Offer] = None  # a competing offer the buyer mentioned in this message
+
+
+@dataclass
+class NegotiationResult:
+    sku: str
+    supplier_id: str
+    buyer_type: str
+    persona: str
+    deal: bool
+    final_offer: Optional[Offer]
+    rounds: int
+    transcript: List[Turn] = field(default_factory=list)
+    guard_interventions: int = 0  # times the code blocked an offer beyond the red line / deadline
+    escalate: bool = False  # deal is close to the red line: a human must look at it
+    ended_by: str = ""  # who closed or broke off the negotiation
