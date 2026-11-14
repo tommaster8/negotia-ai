@@ -28,7 +28,7 @@ from negotia.experiment import run_experiment, summarize
 from negotia.live import ConfigError, LiveEngine
 from negotia.llm import MODEL, LLMError, llm_available
 from negotia.models import NegotiationResult, Offer
-from negotia.narrator import TemplateNarrator
+from negotia.narrator import SimNarrator
 from negotia.rules import check_supplier
 from negotia.store import Store, offer_from_json
 from negotia.supplier_sim import PERSONAS
@@ -513,7 +513,7 @@ def research(body: ResearchBody):
     if "llm" in body.buyers and not llm_available():
         raise HTTPException(503, "סוכן ה-LLM דורש מפתח API")
     personas = [None if p == "market" else p for p in body.personas]
-    rows, outcomes = run_experiment(body.buyers, personas, body.seeds, TemplateNarrator())
+    rows, outcomes = run_experiment(body.buyers, personas, body.seeds, SimNarrator())
     research_run["outcomes"] = outcomes  # kept in memory for the conversation viewer
 
     def records(df: pd.DataFrame) -> list:

@@ -28,8 +28,11 @@ def offer_reply(price, lead, **kw):
 
 @pytest.fixture
 def make_engine(tmp_path):
-    def make(replies=None, **policy):
+    def make(replies=None, check_incoming=False, **policy):
         rules = load_rules()
+        # Most tests answer with a placeholder body, so the critic's check of the email text is
+        # off unless a test asks for it. Its check of outgoing messages is always on.
+        rules["critic"] = {"enabled": True, "check_incoming": check_incoming}
         rules["sender"] = {"org": "Test Org", "name": "Tester", "signature": "Tester\nTest Org"}
         rules["send_policy"].update(min_gap_minutes=0, **policy)
         suppliers = load_suppliers()

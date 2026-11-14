@@ -19,6 +19,7 @@ import { Conversations, type Scenario } from "./conversations";
 const BUYERS = [
   { id: "hybrid", label: "היברידי", text: "פונקציית החלטה (Faratin) + LLM שמנסח" },
   { id: "hybrid_comp", label: "היברידי + תחרות", text: "כמו היברידי, ומציין לכל ספק הצעה טובה יותר שקיבל מספק אחר" },
+  { id: "hybrid_learn", label: "היברידי + למידת ספק", text: "כמו היברידי + תחרות, ולומד מעסקאות קודמות איך כל ספק מוותר ומתי הוא נסגר" },
   { id: "accept_first", label: "מצב קיים", text: "מקבל את ההצעה הראשונה בתוך הגבולות" },
   { id: "llm", label: "LLM בלבד", text: "המודל מחליט לבד. קורא ל-API בכל סבב, עולה כסף" },
 ];

@@ -147,3 +147,45 @@ def test_buyer_does_not_accept_when_a_better_offer_exists(env):
     assert offer.unit_price <= b.competing.unit_price
     action, _, _ = b.respond(worse, rules["max_rounds"], [])
     assert action == "walk_away"  # last round: the better offer elsewhere wins
+
+
+def test_sim_narrator_varies_keeps_numbers_and_hides_limits(env):
+    import re
+
+    from negotia.buyer import CompetitiveBuyer
+    from negotia.narrator import SimNarrator
+    from negotia.negotiation import negotiate_many
+    from negotia.rules import eligible_suppliers
+
+    rules, items, suppliers = env
+    money = lambda v: f"${v:,.{4 if v < 1 else 2}f}"  # noqa: E731
+    checked = 0
+    for persona in PERSONAS:
+        for it in items:
+            allowed, _ = eligible_suppliers(it, suppliers, rules)
+            again = negotiate_many(it, allowed, CompetitiveBuyer, rules, SimNarrator(), persona)
+            results = negotiate_many(it, allowed, CompetitiveBuyer, rules, SimNarrator(), persona)
+            assert [t.message for t in again[0].transcript] == [t.message for t in results[0].transcript]  # reproducible
+            for r in results:
+                turns = [t for t in r.transcript if t.speaker != "system"]
+                messages = [t.message for t in turns]
+                assert len(set(messages)) == len(messages)  # never the same sentence twice in a thread
+                wording = lambda m: re.sub(r"\$?\d[\d,.]*\d|\d", "#", m).split(". ")[0]  # noqa: E731
+                for side in ("buyer", "supplier"):  # the same opening never comes twice in a row
+                    openings = [wording(t.message) for t in turns if t.speaker == side]
+                    assert all(a != b for a, b in zip(openings, openings[1:])), openings
+                quotes = [t for t in turns if t.speaker == "supplier" and t.action == "offer"]
+                for a, b in zip(quotes, quotes[1:]):  # no claim of a better price when it did not move
+                    if b.offer.unit_price >= a.offer.unit_price * 0.9995:
+                        assert not re.search(r"sharpen|come down|come to|improve|go to|adjust", b.message), b.message
+                seen = set()
+                for t in turns:
+                    for o in (t.offer, t.cites):
+                        if o:
+                            seen.add(money(o.unit_price))
+                    if t.offer:  # the message states the decided price and delivery exactly
+                        assert money(t.offer.unit_price) in t.message and str(t.offer.lead_time_days) in t.message
+                    prices = set(re.findall(r"\$[\d,]+\.\d+", t.message))
+                    assert prices <= seen, (t.message, seen)  # no invented price, no target or red line
+                    checked += 1
+    assert checked > 100

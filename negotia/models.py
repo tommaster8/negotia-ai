@@ -79,3 +79,4 @@ class NegotiationResult:
     guard_interventions: int = 0  # times the code blocked an offer beyond the red line / deadline
     escalate: bool = False  # deal is close to the red line: a human must look at it
     ended_by: str = ""  # who closed or broke off the negotiation
+    critic_flags: int = 0  # buyer messages the critic stopped and replaced with the plain template

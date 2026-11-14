@@ -48,5 +48,14 @@
     "max_reminders": 2,
     "watch_interval_minutes": 5,
     "daily_summary_hour": 8
+  },
+  "_critic_comment": "The critic checks every outgoing message and every supplier email that was read. second_read adds one model call per supplier email.",
+  "critic": {
+    "enabled": true,
+    "second_read": true
+  },
+  "_learning_comment": "Supplier learner. live=false: real emails keep the regular buyer; the learning buyer runs only in simulation (buyer hybrid_learn).",
+  "learning": {
+    "live": false
   }
 }

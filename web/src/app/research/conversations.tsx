@@ -183,8 +183,8 @@ export function Conversations({ scenarios, buyerLabel, personaLabel }: {
           ההתכתבויות
         </CardTitle>
         <CardDescription>
-          לחצו על שורה כדי לראות את ההתכתבות עם כל ספק. ההודעות בסימולציה נכתבות מתבנית, לא על ידי Claude: המספרים אמיתיים, הניסוח
-          פשוט יותר ממייל אמיתי.
+          לחצו על שורה כדי לראות את ההתכתבות עם כל ספק. הניסוח בסימולציה נבנה בקוד לפי מה שקרה בשיחה, בלי Claude: המספרים הם
+          ההחלטות האמיתיות של הסוכן והספק המדומה, והנימוקים של הספקים בדויים.
         </CardDescription>
         <div className="flex flex-wrap gap-3 pt-2">
           <Filter label="סוכן" value={buyer} onChange={setBuyer}

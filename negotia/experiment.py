@@ -21,8 +21,9 @@ import pandas as pd
 from .buyer import BUYERS
 from .data import ROOT, load_items, load_rules, load_suppliers
 from .decision import RankedDeal, explain, rank_deals
+from .learner import ProfileBook
 from .models import Item, NegotiationResult, Supplier
-from .narrator import ClaudeNarrator, TemplateNarrator
+from .narrator import ClaudeNarrator, SimNarrator, TemplateNarrator
 from .negotiation import negotiate_many
 from .rules import eligible_suppliers
 from .supplier_sim import PERSONAS
@@ -69,6 +70,7 @@ class ItemOutcome:
             "savings_vs_avg_pct": round((1 - o.unit_price / it.avg_price) * 100, 2) if o else None,
             "rounds_total": sum(r.rounds for r in self.results),
             "guard_interventions": sum(r.guard_interventions for r in self.results),
+            "critic_flags": sum(r.critic_flags for r in self.results),
             "competition_cited": sum(1 for r in self.results for t in r.transcript if t.cites),
             "escalate": bool(rec and rec.result.escalate),
         }
@@ -82,9 +84,11 @@ def run_item(
     narrator: TemplateNarrator | None = None,
     persona: str | None = None,
     seed: int = 0,
+    book: ProfileBook | None = None,
 ) -> ItemOutcome:
     allowed, rejected = eligible_suppliers(item, suppliers, rules)
-    results = negotiate_many(item, allowed, BUYERS[buyer_name], rules, narrator=narrator, persona=persona, seed=seed)
+    results = negotiate_many(item, allowed, BUYERS[buyer_name], rules, narrator=narrator, persona=persona, seed=seed,
+                             book=book)
     by_id: Dict[str, Supplier] = {s.supplier_id: s for s in suppliers}
     return ItemOutcome(item, buyer_name, persona or "market", seed, results,
                        rank_deals(item, results, by_id, rules), rejected)
@@ -102,6 +106,7 @@ def summarize(rows: pd.DataFrame, by: List[str]) -> pd.DataFrame:
             avg_savings_vs_avg_pct=("savings_vs_avg_pct", "mean"),
             avg_rounds=("rounds_total", "mean"),
             guard_interventions=("guard_interventions", "sum"),
+            critic_flags=("critic_flags", "sum"),
             escalations=("escalate", "sum"),
         )
         .round(3)
@@ -127,8 +132,10 @@ def run_experiment(
     for b in buyers:
         for p in personas:
             for seed in range(seeds):
+                # A learning buyer starts every block with no history and learns item by item.
+                book = ProfileBook() if BUYERS[b].learns else None
                 for item in items:
-                    outcomes.append(run_item(item, suppliers, b, rules, narrator, p, seed))
+                    outcomes.append(run_item(item, suppliers, b, rules, narrator, p, seed, book))
                     if progress:
                         progress(len(outcomes), total)
     return pd.DataFrame([o.row() for o in outcomes]), outcomes
@@ -174,7 +181,7 @@ def main() -> None:
     if args.limit:
         items = items[: args.limit]
     suppliers = load_suppliers(args.suppliers) if args.suppliers else load_suppliers()
-    narrator = ClaudeNarrator() if args.narrator == "claude" else TemplateNarrator()
+    narrator = ClaudeNarrator() if args.narrator == "claude" else SimNarrator()
 
     rows, outcomes = run_experiment(args.buyers, personas, args.seeds, narrator, items, suppliers, rules,
                                     progress=lambda i, n: print(f"{i}/{n}") if i % max(1, n // 10) == 0 else None)

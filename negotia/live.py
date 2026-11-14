@@ -1,7 +1,8 @@
 """Live negotiation with real suppliers over email, one step at a time.
 
 Flow: start() drafts an RFQ -> the supplier replies -> process_inbox() extracts the offer,
-the HybridBuyer decides in code, the red-line guard checks it, and a reply is drafted.
+the critic checks the reading, the HybridBuyer decides in code, the red-line guard checks
+it, a reply is drafted, and the critic checks the wording before it can leave.
 Each draft goes through the send policy: routine counter-offers at or below the target
 price go out automatically; everything sensitive waits in the approval queue.
 
@@ -17,10 +18,12 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Callable, List, Optional, Tuple
 
-from .buyer import HybridBuyer, is_within_limits
+from . import critic
+from .buyer import HybridBuyer, LearningBuyer, is_within_limits
 from .channels import get_channel
 from .data import ITEMS, LIVE_SUPPLIERS, load_items, load_rules, load_suppliers
 from .extract import SupplierReply, extract_reply
+from .learner import SupplierProfile
 from .llm import LLMError, llm_available
 from .models import Offer, Turn
 from .narrator import ClaudeNarrator, TemplateNarrator
@@ -40,7 +43,8 @@ def _parse(ts: str) -> datetime:
 class LiveEngine:
     def __init__(self, channel, store: Store | None = None, rules: dict | None = None, items=None,
                  suppliers=None, narrator: TemplateNarrator | None = None,
-                 extractor: Callable[..., SupplierReply] = extract_reply):
+                 extractor: Callable[..., SupplierReply] = extract_reply,
+                 second_reader: Callable[..., Optional[tuple]] | None | str = "auto"):
         self.channel = channel
         self.store = store or Store()
         self.rules = rules or load_rules()
@@ -51,6 +55,13 @@ class LiveEngine:
         org = self.sender.get("org") or "Procurement"
         self.narrator = narrator or (ClaudeNarrator(org) if llm_available() else TemplateNarrator(org))
         self.extractor = extractor
+        self.critic_cfg = self.rules.get("critic", {})
+        if second_reader == "auto":
+            # The second reading costs one more model call per email. It is on only with the real
+            # extractor, so tests that inject a fake reader never call the API.
+            on = extractor is extract_reply and llm_available() and self.critic_cfg.get("second_read", True)
+            second_reader = critic.second_read if on else None
+        self.second_reader = second_reader
         self.notifier: Optional[Callable[..., None]] = None  # set by the Telegram bot
 
     def _notify(self, kind: str, negotiation_id: int, draft=None, note: str = "") -> None:
@@ -74,6 +85,7 @@ class LiveEngine:
         self.suppliers = {s.supplier_id: s for s in load_suppliers(LIVE_SUPPLIERS)}
         self.sender = self.rules.get("sender", {})
         self.policy_cfg = self.rules["send_policy"]
+        self.critic_cfg = self.rules.get("critic", {})
         org = self.sender.get("org") or "Procurement"
         self.narrator.org = org
 
@@ -82,9 +94,37 @@ class LiveEngine:
         if not (self.sender.get("org") and self.sender.get("name")):
             raise ConfigError("Fill in sender.org and sender.name in config/rules.json before emailing suppliers.")
 
+    def _new_buyer(self, sku: str, supplier_id: str, exclude: int | None = None) -> HybridBuyer:
+        """HybridBuyer, or the learning buyer with this supplier's profile when learning.live is on."""
+        item = self.items[sku]
+        args = (item, self.rules.get("max_rounds", 8), self.rules.get("urgent_slack_days", 10))
+        if not self.rules.get("learning", {}).get("live", False):
+            return HybridBuyer(*args)
+        buyer = LearningBuyer(*args)
+        buyer.profile = self.supplier_profile(supplier_id, exclude)
+        return buyer
+
+    def supplier_profile(self, supplier_id: str, exclude: int | None = None) -> SupplierProfile:
+        """What finished negotiations with this supplier taught us (see learner.py)."""
+        profile = SupplierProfile()
+        for n in self.store.negotiations():
+            if n["supplier_id"] != supplier_id or n["id"] == exclude or n["status"] not in ("deal", "closed"):
+                continue
+            turns, rnd = [], 0
+            for m in self.store.messages(n["id"]):
+                out, offer = m["direction"] == "out", offer_from_json(m["offer"])
+                if out and m["action"] == "offer":
+                    rnd += 1
+                action = m["action"] or ""
+                if not out:
+                    action = {"decline": "walk_away"}.get(action, action)
+                turns.append(Turn(rnd, "buyer" if out else "supplier", action, offer, "",
+                                  cites=offer if out and "competing" in (m["body"] or "").lower() else None))
+            profile.update(turns)
+        return profile
+
     def _buyer(self, neg) -> HybridBuyer:
-        item = self.items[neg["sku"]]
-        buyer = HybridBuyer(item, self.rules.get("max_rounds", 8), self.rules.get("urgent_slack_days", 10))
+        buyer = self._new_buyer(neg["sku"], neg["supplier_id"], exclude=neg["id"])
         return buyer.load_state(json.loads(neg["buyer_state"]))
 
     def _history(self, neg) -> List[Turn]:
@@ -143,8 +183,31 @@ class LiveEngine:
         return True, ""
 
     # --- drafts and sending ---------------------------------------------------
-    def _draft(self, neg, action: str, offer: Optional[Offer], text: str, first_cite: bool = False) -> int:
+    def _criticize(self, neg, action: str, offer: Optional[Offer], text: str,
+                   cites: Optional[Offer]) -> Tuple[str, List[str]]:
+        """Check the wording against the decision. A flagged message from the model is replaced
+        with the plain template; if that is flagged too, the problems go to the buyer."""
+        if not self.critic_cfg.get("enabled", True) or action == "reminder":
+            return text, []
+        item, history = self.items[neg["sku"]], self._history(neg)
+        kind = "accept" if action == "confirm" else action
+        problems = critic.check_outgoing(text, action, offer, item, history, cites)
+        if not problems:
+            return text, []
+        plain = TemplateNarrator(self.narrator.org)
+        fallback = plain.rfq(item) if action == "rfq" else plain.buyer(kind, offer, item, history, cites=cites)
+        still = critic.check_outgoing(fallback, action, offer, item, history, cites)
+        if not still:
+            self.store.update_negotiation(neg["id"], note="המבקר החליף את נוסח ההודעה: " + "; ".join(problems))
+            return fallback, []
+        return text, still
+
+    def _draft(self, neg, action: str, offer: Optional[Offer], text: str, first_cite: bool = False,
+               cites: Optional[Offer] = None) -> int:
         auto, reason = self.policy(neg, action, offer, first_cite)
+        text, problems = self._criticize(neg, action, offer, text, cites)
+        if problems:
+            auto, reason = False, "המבקר: " + "; ".join(problems)
         did = self.store.add_draft(neg["id"], action, offer, self._subject(neg), self._body(text),
                                    "queued" if auto else "pending_approval", reason)
         if auto:
@@ -202,7 +265,7 @@ class LiveEngine:
         for n in self.store.negotiations():
             if n["sku"] == sku and n["supplier_id"] == supplier_id and n["status"] in ("active", "needs_attention"):
                 raise ConfigError(f"There is already an open negotiation {n['tag']} for {sku} with {supplier_id}.")
-        buyer = HybridBuyer(item, self.rules.get("max_rounds", 8), self.rules.get("urgent_slack_days", 10))
+        buyer = self._new_buyer(sku, supplier_id)
         neg = self.store.create_negotiation(sku, supplier_id, supplier.email, buyer.to_dict())
         self._draft(neg, "rfq", None, self.narrator.rfq(item))
         return self.store.negotiation(neg["id"])
@@ -225,10 +288,14 @@ class LiveEngine:
             offer = Offer(ex.unit_price, ex.lead_time_days) if ex.unit_price and ex.lead_time_days else None
             self.store.add_message(neg["id"], "in", inc.subject, inc.body, inc.message_id, inc.in_reply_to,
                                    ex.action, offer, ex.model_dump())
-            self.handle_reply(self.store.negotiation(neg["id"]), ex)
+            found = []
+            if self.critic_cfg.get("enabled", True) and self.critic_cfg.get("check_incoming", True):
+                found = critic.check_extraction(inc.body, ex.action, ex.unit_price, ex.lead_time_days, item,
+                                                offer_from_json(neg["last_buyer_offer"]), self.second_reader)
+            self.handle_reply(self.store.negotiation(neg["id"]), ex, found)
         return count
 
-    def handle_reply(self, neg, ex: SupplierReply) -> None:
+    def handle_reply(self, neg, ex: SupplierReply, critic_problems: List[str] | None = None) -> None:
         item = self.items[neg["sku"]]
         for d in self.store.open_drafts(neg["id"]):
             if d["action"] == "reminder":
@@ -237,7 +304,7 @@ class LiveEngine:
             self.store.update_negotiation(neg["id"], note="הגיע מייל אחרי סיום המשא ומתן, כדאי לבדוק")
             return
 
-        problems = []
+        problems = [f"המבקר: {p}" for p in critic_problems or []]
         if ex.action in ("question", "unclear"):
             problems.append("הספק שאל שאלה" if ex.action == "question" else "תשובה לא ברורה")
         if ex.confidence == "low":
@@ -292,7 +359,7 @@ class LiveEngine:
             self._draft(neg, "walk_away", None, self.narrator.buyer("walk_away", None, item, history))
         else:
             self._draft(neg, "offer", offer, self.narrator.buyer("offer", offer, item, history, cites=cites),
-                        first_cite=cites is not None and not cited_before)
+                        first_cite=cites is not None and not cited_before, cites=cites)
 
     def close(self, negotiation_id: int, note: str = "נסגר ידנית") -> None:
         for d in self.store.open_drafts(negotiation_id):

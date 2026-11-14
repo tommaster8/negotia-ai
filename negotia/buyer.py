@@ -4,6 +4,8 @@ HybridBuyer      - offers come from explicit decision functions (Faratin, Sierra
                    1998): time-dependent concession on two issues, price and lead time, with
                    weights that depend on how urgent the item is. The LLM only writes the text
                    (the OG-Narrator idea from Xia et al. 2024).
+LearningBuyer    - CompetitiveBuyer plus a model of the supplier, learned from earlier
+                   negotiations with it (learner.py).
 LLMBuyer         - baseline: the LLM decides the offers itself from the same guidelines.
 AcceptFirstBuyer - status-quo baseline: no negotiation, takes the first valid quote.
 """
@@ -13,6 +15,7 @@ from typing import List, Literal, Optional, Tuple
 
 from pydantic import BaseModel, Field
 
+from .learner import Obs, SupplierProfile, predict_ask
 from .llm import LLMError, complete_structured
 from .models import Item, Offer, Turn
 
@@ -26,6 +29,7 @@ def is_within_limits(item: Item, offer: Offer) -> bool:
 class Buyer:
     name = "buyer"
     uses_competition = False
+    learns = False  # does it use a supplier profile learned from earlier negotiations
 
     def __init__(self, item: Item, max_rounds: int, urgent_slack_days: int = 10):
         self.item = item
@@ -158,6 +162,85 @@ class CompetitiveBuyer(HybridBuyer):
     uses_competition = True
 
 
+class LearningBuyer(CompetitiveBuyer):
+    """CompetitiveBuyer that uses what it learned about this supplier. Once it can predict the
+    price the supplier will accept in its last round, it keeps the target price as its ceiling
+    until then, and in that round offers the predicted price plus a safety margin (never above
+    the red line). Without enough history, or when the offers do not fit the model, it behaves
+    exactly like CompetitiveBuyer."""
+
+    name = "hybrid_learn"
+    learns = True
+    MARGIN = 0.01  # offer this much above the predicted price, to allow for prediction error
+    MIN_HISTORY = 2  # earlier negotiations with this supplier needed before trusting the model
+    MIN_OBS = 4  # offers to see from this supplier before citing a competitor to it
+
+    def __init__(self, item: Item, max_rounds: int, urgent_slack_days: int = 10):
+        super().__init__(item, max_rounds, urgent_slack_days)
+        self.profile: Optional[SupplierProfile] = None  # set by the orchestrator
+        self.obs: List[Obs] = []  # this supplier's offers before any competitor was cited
+        self.cited = False
+        self.holding = False
+        self.used_model = False  # did the model decide an offer in this negotiation
+
+    def to_dict(self) -> dict:
+        return {**super().to_dict(), "obs": self.obs, "cited": self.cited, "used_model": self.used_model}
+
+    def load_state(self, state: dict) -> "LearningBuyer":
+        super().load_state(state)
+        self.obs = [tuple(o) for o in state.get("obs", [])]
+        self.cited = state.get("cited", False)
+        self.used_model = state.get("used_model", False)
+        return self
+
+    def price_ceiling(self, rnd: int) -> float:
+        return self.item.target_price if self.holding else super().price_ceiling(rnd)
+
+    @property
+    def learning(self) -> bool:
+        return self.profile is not None and len(self.profile.betas) >= self.MIN_HISTORY
+
+    def plan(self, lead: int) -> Optional[Tuple[int, float]]:
+        """(the supplier's expected last round, the price to offer in it), or None to abstain."""
+        p = self.profile
+        if not self.learning:
+            return None
+        last = p.last_round(self.max_rounds)
+        price = predict_ask(self.obs, p.beta, last, lead)
+        if price is None:
+            return None
+        safe = price * (1 + self.MARGIN)
+        # The margin must not push an offer over the target when the prediction itself is under it.
+        return last, (min(safe, self.item.target_price) if price <= self.item.target_price else safe)
+
+    def respond(self, supplier_offer: Offer, rnd: int, history: List[Turn]) -> Decision:
+        it = self.item
+        if not self.cited:
+            self.obs.append((rnd - 1, supplier_offer.unit_price, supplier_offer.lead_time_days))
+        best_lead = min(x for x in (self.best_supplier_lead, supplier_offer.lead_time_days) if x is not None)
+        lead = min(self.time_offer(rnd).lead_time_days, max(best_lead, it.min_lead_time_days))
+        plan = self.plan(lead)
+        self.holding = plan is not None
+        if plan is not None and rnd >= plan[0] and plan[1] <= it.red_line_price:
+            price = round(max(plan[1], self.my_prices[-1] if self.my_prices else 0.0), 4)
+            final = Offer(min(price, it.red_line_price), lead)
+            c = self.competing
+            if c is None or self.utility(c) <= self.utility(final) + 1e-9:
+                self.supplier_prices.append(supplier_offer.unit_price)
+                self.best_supplier_lead = best_lead
+                self.cite = None
+                if is_within_limits(it, supplier_offer) and self.utility(supplier_offer) >= self.utility(final):
+                    return "accept", supplier_offer, None
+                self.used_model = True
+                self.my_prices.append(final.unit_price)
+                return "offer", final, None
+        decision = super().respond(supplier_offer, rnd, history)
+        if self.cite is not None and self.learning and len(self.obs) < self.MIN_OBS:
+            self.cite = None  # first watch the supplier's own curve, then use the competitor
+        self.cited = self.cited or self.cite is not None
+        return decision
+
+
 class AcceptFirstBuyer(Buyer):
     name = "accept_first"
 
@@ -218,4 +301,4 @@ class LLMBuyer(Buyer):
         return "offer", Offer(round(move.unit_price, 4), int(move.lead_time_days)), move.message
 
 
-BUYERS = {b.name: b for b in (HybridBuyer, CompetitiveBuyer, LLMBuyer, AcceptFirstBuyer)}
+BUYERS = {b.name: b for b in (HybridBuyer, CompetitiveBuyer, LearningBuyer, LLMBuyer, AcceptFirstBuyer)}

@@ -4,12 +4,16 @@ Round 0: buyer sends an RFQ, supplier quotes.
 Round 1..T: buyer accepts / counters / walks away; supplier accepts / counters / walks away.
 A red-line guard in code checks every buyer move: an offer or acceptance beyond the red
 line price or the hard deadline is never sent. It is clamped and counted instead.
+The critic then checks the wording of every buyer message; a message that states a wrong
+number or reveals a private limit is replaced with the plain template and counted.
 """
 from __future__ import annotations
 
 from typing import List
 
 from .buyer import Buyer, is_within_limits
+from .critic import check_outgoing
+from .learner import ProfileBook, SupplierProfile
 from .models import Item, NegotiationResult, Offer, Supplier, Turn
 from .narrator import TemplateNarrator
 from .supplier_sim import SupplierAgent
@@ -30,11 +34,14 @@ class Session:
     sessions for the same item can run side by side."""
 
     def __init__(self, item: Item, supplier: Supplier, buyer_cls: type[Buyer], rules: dict,
-                 narrator: TemplateNarrator, persona: str | None, seed: int):
+                 narrator: TemplateNarrator, persona: str | None, seed: int,
+                 profile: SupplierProfile | None = None):
         self.item, self.rules, self.narrator = item, rules, narrator
         self.max_rounds = rules.get("max_rounds", 8)
         self.sup = SupplierAgent(supplier, item, persona=persona, seed=seed)
         self.buyer = buyer_cls(item, self.max_rounds, rules.get("urgent_slack_days", 10))
+        if self.buyer.learns:
+            self.buyer.profile = profile
         self.result = NegotiationResult(item.sku, supplier.supplier_id, self.buyer.name, self.sup.persona, False, None, 0)
         self.done = False
         log = self.result.transcript
@@ -70,6 +77,9 @@ class Session:
                             "Guard: the buyer's offer exceeded the red line or deadline; clamped to the limit."))
 
         message = message or self.narrator.buyer(action, offer, item, log, cites=cites)
+        if check_outgoing(message, action, offer, item, log, cites):
+            result.critic_flags += 1
+            message = TemplateNarrator.buyer(self.narrator, action, offer, item, log, cites=cites)
         log.append(Turn(rnd, "buyer", action, offer, message, cites))
         if action == "accept":
             self._end(True, self.last_supplier, "buyer accepted")
@@ -114,19 +124,26 @@ def negotiate_many(
     persona: str | None = None,
     seed: int = 0,
     competition: bool | None = None,
+    book: ProfileBook | None = None,
 ) -> List[NegotiationResult]:
     """Negotiate with several suppliers of one item in lockstep, round by round. With
-    competition on, each buyer knows the best real offer the other suppliers have made."""
+    competition on, each buyer knows the best real offer the other suppliers have made.
+    book: supplier profiles from earlier items; a learning buyer reads them, and they are
+    updated only after this item is finished."""
     narrator = narrator or TemplateNarrator()
     if competition is None:
         competition = buyer_cls.uses_competition
-    sessions = [Session(item, s, buyer_cls, rules, narrator, persona, seed) for s in suppliers]
+    sessions = [Session(item, s, buyer_cls, rules, narrator, persona, seed,
+                        book.get(s.supplier_id) if book else None) for s in suppliers]
     for rnd in range(1, rules.get("max_rounds", 8) + 1):
         for s in sessions:
             if s.done:
                 continue
             others = [o for o in sessions if o is not s]
             s.step(rnd, best_competing(item, s.buyer, others) if competition else None)
+    if book:
+        for s in sessions:
+            book.update(s.result)
     return [s.result for s in sessions]
 
 
