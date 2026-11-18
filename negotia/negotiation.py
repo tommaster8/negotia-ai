@@ -35,13 +35,15 @@ class Session:
 
     def __init__(self, item: Item, supplier: Supplier, buyer_cls: type[Buyer], rules: dict,
                  narrator: TemplateNarrator, persona: str | None, seed: int,
-                 profile: SupplierProfile | None = None):
+                 profile: SupplierProfile | None = None, plan=None):
         self.item, self.rules, self.narrator = item, rules, narrator
         self.max_rounds = rules.get("max_rounds", 8)
         self.sup = SupplierAgent(supplier, item, persona=persona, seed=seed)
         self.buyer = buyer_cls(item, self.max_rounds, rules.get("urgent_slack_days", 10))
         if self.buyer.learns:
             self.buyer.profile = profile
+        if self.buyer.council and plan is not None:
+            self.buyer.apply_plan(plan, supplier.supplier_id)
         self.result = NegotiationResult(item.sku, supplier.supplier_id, self.buyer.name, self.sup.persona, False, None, 0)
         self.done = False
         log = self.result.transcript
@@ -125,16 +127,18 @@ def negotiate_many(
     seed: int = 0,
     competition: bool | None = None,
     book: ProfileBook | None = None,
+    plan=None,
 ) -> List[NegotiationResult]:
     """Negotiate with several suppliers of one item in lockstep, round by round. With
     competition on, each buyer knows the best real offer the other suppliers have made.
     book: supplier profiles from earlier items; a learning buyer reads them, and they are
-    updated only after this item is finished."""
+    updated only after this item is finished.
+    plan: the council's strategy plan for this item (council buyers only)."""
     narrator = narrator or TemplateNarrator()
     if competition is None:
         competition = buyer_cls.uses_competition
     sessions = [Session(item, s, buyer_cls, rules, narrator, persona, seed,
-                        book.get(s.supplier_id) if book else None) for s in suppliers]
+                        book.get(s.supplier_id) if book else None, plan) for s in suppliers]
     for rnd in range(1, rules.get("max_rounds", 8) + 1):
         for s in sessions:
             if s.done:

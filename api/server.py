@@ -20,6 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from negotia import item_admin, supplier_admin
+from negotia.buyer import BUYERS
 from negotia.channels import EmailChannel, email_configured
 from negotia.data import DEFAULT_RULES, ITEMS, load_items, load_rules, load_suppliers
 from negotia.decision import CRITERIA, explain, rank_deals
@@ -512,6 +513,8 @@ class ResearchBody(BaseModel):
 def research(body: ResearchBody):
     if "llm" in body.buyers and not llm_available():
         raise HTTPException(503, "סוכן ה-LLM דורש מפתח API")
+    if any(BUYERS[b].council for b in body.buyers if b in BUYERS):
+        raise HTTPException(400, "סוכן המועצה רץ כרגע רק משורת הפקודה, עם תקציב (--budget)")
     personas = [None if p == "market" else p for p in body.personas]
     rows, outcomes = run_experiment(body.buyers, personas, body.seeds, SimNarrator())
     research_run["outcomes"] = outcomes  # kept in memory for the conversation viewer

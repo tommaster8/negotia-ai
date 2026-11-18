@@ -6,11 +6,13 @@ recommended deal meets the target price, the target lead time, and both.
 
     python -m negotia.experiment --buyers hybrid accept_first --personas all --seeds 3
     python -m negotia.experiment --buyers hybrid llm --personas market --narrator claude
+    python -m negotia.experiment --buyers hybrid_comp council council_mem --limit 5 --seeds 1 --budget 3
 """
 from __future__ import annotations
 
 import argparse
 import json
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -19,9 +21,12 @@ from typing import Dict, List, Optional
 import pandas as pd
 
 from .buyer import BUYERS
+from .council import BudgetExceeded, Council, CouncilDecision
 from .data import ROOT, load_items, load_rules, load_suppliers
 from .decision import RankedDeal, explain, rank_deals
 from .learner import ProfileBook
+from .llm import spent_usd
+from .memory import new_memory
 from .models import Item, NegotiationResult, Supplier
 from .narrator import ClaudeNarrator, SimNarrator, TemplateNarrator
 from .negotiation import negotiate_many
@@ -38,6 +43,7 @@ class ItemOutcome:
     results: List[NegotiationResult]
     ranked: List[RankedDeal]
     rejected: list = field(default_factory=list)
+    decision: Optional[CouncilDecision] = None
 
     @property
     def recommended(self) -> Optional[RankedDeal]:
@@ -73,6 +79,9 @@ class ItemOutcome:
             "critic_flags": sum(r.critic_flags for r in self.results),
             "competition_cited": sum(1 for r in self.results for t in r.transcript if t.cites),
             "escalate": bool(rec and rec.result.escalate),
+            "council_plan_used": bool(self.decision and self.decision.accepted),
+            "council_calls": self.decision.calls if self.decision else 0,
+            "council_cost_usd": round(self.decision.cost_usd, 4) if self.decision else 0.0,
         }
 
 
@@ -85,13 +94,18 @@ def run_item(
     persona: str | None = None,
     seed: int = 0,
     book: ProfileBook | None = None,
+    council: Council | None = None,
 ) -> ItemOutcome:
     allowed, rejected = eligible_suppliers(item, suppliers, rules)
+    decision = council.convene(item, allowed) if council else None
     results = negotiate_many(item, allowed, BUYERS[buyer_name], rules, narrator=narrator, persona=persona, seed=seed,
-                             book=book)
+                             book=book, plan=decision.plan if decision else None)
+    if council and council.memory is not None:
+        note = "council plan used" if decision.accepted else "default plan"
+        council.memory.record(item, results, note)
     by_id: Dict[str, Supplier] = {s.supplier_id: s for s in suppliers}
     return ItemOutcome(item, buyer_name, persona or "market", seed, results,
-                       rank_deals(item, results, by_id, rules), rejected)
+                       rank_deals(item, results, by_id, rules), rejected, decision)
 
 
 def summarize(rows: pd.DataFrame, by: List[str]) -> pd.DataFrame:
@@ -108,6 +122,8 @@ def summarize(rows: pd.DataFrame, by: List[str]) -> pd.DataFrame:
             guard_interventions=("guard_interventions", "sum"),
             critic_flags=("critic_flags", "sum"),
             escalations=("escalate", "sum"),
+            council_plans_used=("council_plan_used", "sum"),
+            council_cost_usd=("council_cost_usd", "sum"),
         )
         .round(3)
         .reset_index()
@@ -123,21 +139,52 @@ def run_experiment(
     suppliers: List[Supplier] | None = None,
     rules: dict | None = None,
     progress=None,
+    budget_usd: float | None = None,
+    workers: int = 1,
+    council_llm=None,
 ) -> tuple[pd.DataFrame, List[ItemOutcome]]:
+    """budget_usd caps what the councils may spend in this run; once it is reached the run
+    stops early and returns what it has (a council buyer's block is never half-planned).
+    workers: blocks (buyer, persona, seed) run side by side; a block itself is sequential
+    because the learner and the supplier memory learn item by item."""
+    if council_llm is None and budget_usd is None and any(BUYERS[b].council for b in buyers):
+        raise ValueError("a council run calls the paid API: set budget_usd")
     rules = rules or load_rules()
     items = items or load_items(rules=rules)
     suppliers = suppliers or load_suppliers()
-    outcomes = []
-    total = len(buyers) * len(personas) * seeds * len(items)
-    for b in buyers:
-        for p in personas:
-            for seed in range(seeds):
-                # A learning buyer starts every block with no history and learns item by item.
-                book = ProfileBook() if BUYERS[b].learns else None
-                for item in items:
-                    outcomes.append(run_item(item, suppliers, b, rules, narrator, p, seed, book))
-                    if progress:
-                        progress(len(outcomes), total)
+    limit = spent_usd() + budget_usd if budget_usd is not None else None
+    blocks = [(b, p, seed) for b in buyers for p in personas for seed in range(seeds)]
+    total = len(blocks) * len(items)
+    done = []
+
+    def run_block(block) -> List[ItemOutcome]:
+        b, p, seed = block
+        cls = BUYERS[b]
+        # A learning buyer and a council with memory start every block with no history.
+        book = ProfileBook() if cls.learns else None
+        council = None
+        if cls.council:
+            council = Council(rules, new_memory(rules) if cls.council_memory else None, llm=council_llm,
+                              spend_limit_usd=limit)
+        out = []
+        for item in items:
+            try:
+                out.append(run_item(item, suppliers, b, rules, narrator, p, seed, book, council))
+            except BudgetExceeded:
+                break
+            done.append(1)
+            if progress:
+                progress(len(done), total)
+        if council and council.memory is not None:
+            council.memory.close()
+        return out
+
+    if workers > 1:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            per_block = list(pool.map(run_block, blocks))
+    else:
+        per_block = [run_block(bl) for bl in blocks]
+    outcomes = [o for block in per_block for o in block]
     return pd.DataFrame([o.row() for o in outcomes]), outcomes
 
 
@@ -150,6 +197,16 @@ def save_run(rows: pd.DataFrame, outcomes: List[ItemOutcome], out_dir: Path) -> 
         for o in outcomes:
             for r in o.results:
                 f.write(json.dumps({"persona_run": o.persona, "seed": o.seed, **asdict(r)}, ensure_ascii=False) + "\n")
+    with open(out_dir / "council.jsonl", "w", encoding="utf-8") as f:
+        for o in outcomes:
+            d = o.decision
+            if d is None:
+                continue
+            f.write(json.dumps({"buyer": o.buyer, "persona": o.persona, "seed": o.seed, "sku": o.item.sku,
+                                "accepted": d.accepted, "problems": d.problems, "plan": d.plan.model_dump(),
+                                "calls": d.calls, "cost_usd": d.cost_usd,
+                                "transcript": [{"role": r, "text": t} for r, t in d.transcript]},
+                               ensure_ascii=False) + "\n")
     with open(out_dir / "recommendations.txt", "w", encoding="utf-8") as f:
         for o in outcomes:
             f.write(f"=== {o.buyer} | {o.persona} | seed {o.seed} ===\n{o.explanation()}\n\n")
@@ -167,6 +224,9 @@ def main() -> None:
     ap.add_argument("--items", type=Path, default=None, help="items CSV (default: data/items_sample.csv)")
     ap.add_argument("--suppliers", type=Path, default=None)
     ap.add_argument("--limit", type=int, default=None, help="only the first N items (to keep LLM runs cheap)")
+    ap.add_argument("--budget", type=float, default=2.0,
+                    help="USD the councils may spend in this run; the run stops early when it is reached")
+    ap.add_argument("--workers", type=int, default=1, help="blocks to run side by side")
     args = ap.parse_args()
 
     if args.personas == "all":
@@ -184,7 +244,8 @@ def main() -> None:
     narrator = ClaudeNarrator() if args.narrator == "claude" else SimNarrator()
 
     rows, outcomes = run_experiment(args.buyers, personas, args.seeds, narrator, items, suppliers, rules,
-                                    progress=lambda i, n: print(f"{i}/{n}") if i % max(1, n // 10) == 0 else None)
+                                    progress=lambda i, n: print(f"{i}/{n}") if i % max(1, n // 10) == 0 else None,
+                                    budget_usd=args.budget, workers=args.workers)
     out = ROOT / "results" / datetime.now().strftime("%Y%m%d-%H%M%S")
     n = 1
     while out.exists():  # two runs in the same second must not overwrite each other
@@ -193,6 +254,10 @@ def main() -> None:
     out = save_run(rows, outcomes, out)
     pd.set_option("display.width", 200)
     print(summarize(rows, ["buyer"]).to_string(index=False))
+    expected = len(args.buyers) * len(personas) * args.seeds * len(items)
+    if len(rows) < expected:
+        print(f"\nStopped early: the ${args.budget:.2f} budget was reached ({len(rows)}/{expected} items).")
+    print(f"LLM cost of this run: ${spent_usd():.2f}")
     print(f"\nSaved to {out}")
 
 

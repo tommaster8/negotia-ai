@@ -6,6 +6,8 @@ HybridBuyer      - offers come from explicit decision functions (Faratin, Sierra
                    (the OG-Narrator idea from Xia et al. 2024).
 LearningBuyer    - CompetitiveBuyer plus a model of the supplier, learned from earlier
                    negotiations with it (learner.py).
+CouncilBuyer     - CompetitiveBuyer whose parameters come from the council's plan for the item
+                   (council.py); CouncilMemBuyer gives that council the supplier memory.
 LLMBuyer         - baseline: the LLM decides the offers itself from the same guidelines.
 AcceptFirstBuyer - status-quo baseline: no negotiation, takes the first valid quote.
 """
@@ -30,6 +32,8 @@ class Buyer:
     name = "buyer"
     uses_competition = False
     learns = False  # does it use a supplier profile learned from earlier negotiations
+    council = False  # does a council set its parameters before the negotiation
+    council_memory = False  # does that council read the supplier memory
 
     def __init__(self, item: Item, max_rounds: int, urgent_slack_days: int = 10):
         self.item = item
@@ -241,6 +245,42 @@ class LearningBuyer(CompetitiveBuyer):
         return decision
 
 
+class CouncilBuyer(CompetitiveBuyer):
+    """CompetitiveBuyer that takes its parameters from the council's plan. The decision
+    functions, the price ceiling and the red-line guard are unchanged; the plan only moves the
+    opening, the concession curves, the tactic mix and the issue weights."""
+
+    name = "council"
+    council = True
+    WEIGHTS = {"price": (0.7, 0.3), "lead_time": (0.4, 0.6), "balanced": (0.55, 0.45)}
+
+    def __init__(self, item: Item, max_rounds: int, urgent_slack_days: int = 10):
+        super().__init__(item, max_rounds, urgent_slack_days)
+        self.use_competition = True
+
+    def apply_plan(self, plan, supplier_id: str) -> "CouncilBuyer":
+        opening = plan.open_below_target
+        for t in plan.suppliers:
+            if t.supplier_id == supplier_id and t.open_below_target is not None:
+                opening = t.open_below_target
+        self.open_price = self.item.target_price * (1 - opening)
+        self.beta_price, self.beta_lead = plan.beta_price, plan.beta_lead
+        self.TIME_WEIGHT = plan.time_weight
+        self.w_price, self.w_lead = self.WEIGHTS[plan.priority]
+        self.use_competition = plan.use_competition
+        return self
+
+    def respond(self, supplier_offer: Offer, rnd: int, history: List[Turn]) -> Decision:
+        if not self.use_competition:
+            self.competing = None
+        return super().respond(supplier_offer, rnd, history)
+
+
+class CouncilMemBuyer(CouncilBuyer):
+    name = "council_mem"
+    council_memory = True
+
+
 class AcceptFirstBuyer(Buyer):
     name = "accept_first"
 
@@ -301,4 +341,5 @@ class LLMBuyer(Buyer):
         return "offer", Offer(round(move.unit_price, 4), int(move.lead_time_days)), move.message
 
 
-BUYERS = {b.name: b for b in (HybridBuyer, CompetitiveBuyer, LearningBuyer, LLMBuyer, AcceptFirstBuyer)}
+BUYERS = {b.name: b for b in (HybridBuyer, CompetitiveBuyer, LearningBuyer, CouncilBuyer, CouncilMemBuyer, LLMBuyer,
+                               AcceptFirstBuyer)}

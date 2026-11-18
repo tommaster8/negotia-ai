@@ -57,5 +57,17 @@
   "_learning_comment": "Supplier learner. live=false: real emails keep the regular buyer; the learning buyer runs only in simulation (buyer hybrid_learn).",
   "learning": {
     "live": false
+  },
+  "_memory_comment": "Supplier memory for the council_mem buyer. backend: graphiti (Graphiti on an embedded Kuzu graph, free, offline, no model calls) or local (the same facts in a Python list). graphiti_path: a folder to keep the graph between runs, or null for a fresh in-memory graph per run.",
+  "memory": {
+    "backend": "graphiti",
+    "graphiti_path": null
+  },
+  "_council_comment": "Strategy council (simulation only: buyers council and council_mem). Each item costs 7 model calls: 4 analysts, a draft, a devil's advocate and the final plan. Prices per million tokens: claude-opus-5-5 $4/$20, claude-sonnet-5-5 $2/$10, claude-haiku-5-5 $0.10/$0.50.",
+  "council": {
+    "member_model": "claude-opus-5-5",
+    "chair_model": "claude-opus-5-5",
+    "member_effort": "low",
+    "chair_effort": "medium"
   }
 }
