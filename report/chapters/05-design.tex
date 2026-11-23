@@ -1,0 +1,323 @@
+\chapter{חלופות תכן, בחירת פתרון וחדשנות}\label{ch:design}
+
+פרק זה הוא לב הדוח. הוא מציג שלוש חלופות תכן שנבדלות זו מזו בעיקרון, בוחר ביניהן במטריצת החלטה משוקללת שהמשקלים שלה נקבעו מראש, ומפרט את ארכיטקטורת המערכת שנבחרה, את כללי ההחלטה של הסוכן, את שכבת התכנון שמעליו ואת זרימת הנתונים. הוא מסתיים בהצגת החדשנות והערך המוסף.
+
+\section{שלוש חלופות תכן}
+
+החלופות נבדלות בשאלה אחת: מי מחליט על ההצעה, ומי מטפל בשפה. איור~\ref{fig:design-alts} מציג את שלושתן, וטבלה~\ref{tab:design-alts} מסכמת את היתרון ואת החולשה של כל אחת.
+
+\begin{figure}[h]
+\centering
+\begin{ltr}
+\begin{tikzpicture}[node distance=0.45cm,
+  box/.style={draw=black!45,rounded corners,minimum height=0.95cm,text width=2.7cm,align=center,font=\footnotesize},
+  lab/.style={font=\footnotesize\bfseries,text width=2.3cm,align=right}]
+  % A
+  \node[lab] (la) at (7.6,0) {\he{חלופה 1}\\ \he{כללים בלבד}};
+  \node[box,fill=black!8] (a1) at (4.9,0) {\he{ספק ממלא טופס מובנה}};
+  \node[box,fill=ngBlue,left=of a1] (a2) {\he{כללי החלטה בקוד}};
+  \node[box,fill=ngGreen!18,left=of a2] (a3) {\he{הצעה כנתונים}};
+  \draw[-Stealth,black!55] (a1)--(a2); \draw[-Stealth,black!55] (a2)--(a3);
+  % B
+  \node[lab] (lb) at (7.6,-1.45) {\he{חלופה 2}\\ \he{מודל שפה בלבד}};
+  \node[box,fill=black!8] (b1) at (4.9,-1.45) {\he{דואר אלקטרוני מהספק}};
+  \node[box,fill=ngOrange!22,left=of b1,text width=6.0cm] (b2) {\he{מודל שפה: קורא, מחליט ומנסח}};
+  \draw[-Stealth,black!55] (b1)--(b2);
+  % C
+  \node[lab] (lc) at (7.6,-2.9) {\he{חלופה 3}\\ \he{היברידית}};
+  \node[box,fill=black!8] (c1) at (4.9,-2.9) {\he{דואר אלקטרוני מהספק}};
+  \node[box,fill=ngOrange!22,left=of c1,text width=1.55cm] (c2) {\he{מודל שפה קורא}};
+  \node[box,fill=ngBlue,left=of c2,text width=1.9cm] (c3) {\he{כללים בקוד מחליטים}};
+  \node[box,fill=ngOrange!22,left=of c3,text width=1.55cm] (c4) {\he{מודל שפה מנסח}};
+  \draw[-Stealth,black!55] (c1)--(c2); \draw[-Stealth,black!55] (c2)--(c3); \draw[-Stealth,black!55] (c3)--(c4);
+\end{tikzpicture}
+\end{ltr}
+\caption{שלוש חלופות התכן: מי מחליט על ההצעה ומי מטפל בשפה}\label{fig:design-alts}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{חלופה 1, כללים בלבד:} כללי החלטה קבועים בקוד, בלי מודל שפה. הספק מגיש את הצעתו בטופס מובנה, והמערכת משיבה בהצעת נגד מובנית. זו הגישה של המשא ומתן האוטומטי הקלאסי ושל המכרזים המובנים שנסקרו בפרקים~\ref{ch:literature} ו-\ref{ch:market}.
+\item \textbf{חלופה 2, מודל שפה בלבד:} מודל שפה מקבל את הגבולות ואת היסטוריית השיחה, ומחליט בעצמו מה להציע וכיצד לנסח. זו הגישה שנבחנה במחקרי ההערכה בטבלה~\ref{tab:lit-llm}.
+\item \textbf{חלופה 3, היברידית:} כללי החלטה בקוד קובעים את ההצעה, ומודל השפה ממלא שני תפקידים בלבד: לקרוא את תשובת הספק ולנסח את ההודעה היוצאת. זו הרחבה של שיטת מאמר הדגל~\cite{xia2024bargaining}.
+\end{itemize}
+
+\begin{table}[h]
+\centering\small
+\caption{היתרון והחולשה של כל חלופה}\label{tab:design-alts}
+\begin{tabular}{|Y{3.0cm}|Y{5.0cm}|Y{5.5cm}|}
+\hline
+\thead{החלופה} & \thead{היתרון העיקרי} & \thead{החולשה העיקרית} \\ \hline
+1. כללים בלבד & שליטה מלאה, אין תלות במודל שפה & הספק נדרש לעבוד בטופס של הקונה, במקום בדואר אלקטרוני \\ \hline
+2. מודל שפה בלבד & גמישות מלאה בשיחה, פיתוח קצר & אין ערובה לעמידה בקו האדום, והתוצאה תלויה בניסוח של הצד השני~\cite{bianchi2024arena} \\ \hline
+3. היברידית & הגבולות נאכפים בקוד, והשיחה מתנהלת בדואר אלקטרוני & שני רכיבים שיש לתאם ביניהם, ותלות בדיוק הקריאה של תשובת הספק \\ \hline
+\end{tabular}
+\end{table}
+
+לחלופה 2 יש גם עדות ראשונית מסימולציית ההיתכנות. בהרצה קטנה של 6 פריטים, סוכן שכולו מודל שפה סגר את כל העסקאות, אך אף אחת מהן לא עמדה במחיר המטרה, והמחיר הממוצע היה גבוה ב-3.1\% מהממוצע בשוק. באותם 6 פריטים, סוכן בחלופה 3 עמד בשני היעדים בשניים מהם. המדגם קטן מכדי להסיק ממנו מסקנה כמותית, אך הכיוון תואם את הממצא של מאמר הדגל, שלפיו מודלי שפה חלשים בתפקיד הקונה~\cite{xia2024bargaining}.
+
+\section{הקריטריונים והמשקלים}
+
+הקריטריונים נגזרו ממפרט הדרישות שבפרק~\ref{ch:problem}, והמשקלים נקבעו לפני מתן הציונים. טבלה~\ref{tab:design-weights} מציגה אותם יחד עם הנימוק לכל משקל.
+
+\begin{table}[h]
+\centering\small
+\caption{קריטריוני ההחלטה, המשקלים והנימוק להם}\label{tab:design-weights}
+\begin{tabular}{|Y{3.6cm}|C{1.3cm}|Y{2.6cm}|Y{5.6cm}|}
+\hline
+\thead{הקריטריון} & \thead{משקל} & \thead{דרישות} & \thead{הנימוק} \\ \hline
+עמידה בגבולות ובבקרה & 0.30 & REQ-AGT-03, 04, 05, 08 & תנאי סף: חריגה אחת מהקו האדום פוסלת את המערכת \\ \hline
+תוצאה עסקית & 0.25 & REQ-AGT-01, 02 & זו מטרת הפרויקט \\ \hline
+עבודה בדואר אלקטרוני בטקסט חופשי & 0.20 & REQ-AGT-07 & כך משיבים ספקים של פריטי מדף, לפי פרק~\ref{ch:market} \\ \hline
+שקיפות והסבר ההחלטה & 0.15 & REQ-AGT-09 & הקניין צריך להבין מדוע הוצע מחיר מסוים \\ \hline
+עלות ומורכבות פיתוח & 0.10 & אילוצי הזמן & סמסטר אחד וצוות של שניים \\ \hline
+\textbf{סך הכול} & \textbf{1.00} & & \\ \hline
+\end{tabular}
+\end{table}
+
+\section{מטריצת ההחלטה}
+
+הציון של כל חלופה מחושב בסכום משוקלל:
+\begin{equation}\label{eq:design-score}
+S_j=\sum_{i=1}^{n} w_i\cdot c_{ij}
+\end{equation}
+במשוואה~\ref{eq:design-score}, $w_i$ הוא המשקל של קריטריון $i$, ו-$c_{ij}$ הוא הציון של חלופה $j$ באותו קריטריון, בסולם של 1 עד 5. טבלה~\ref{tab:design-matrix} מציגה את הציונים, ואיור~\ref{fig:design-bars} את התוצאה.
+
+\begin{table}[h]
+\centering\small
+\caption{מטריצת ההחלטה המשוקללת (ציונים בסולם 1 עד 5)}\label{tab:design-matrix}
+\begin{tabular}{|Y{4.4cm}|C{1.3cm}|C{2.2cm}|C{2.4cm}|C{2.2cm}|}
+\hline
+\thead{הקריטריון} & \thead{משקל} & \thead{1. כללים בלבד} & \thead{2. מודל שפה בלבד} & \thead{3. היברידית} \\ \hline
+עמידה בגבולות ובבקרה & 0.30 & 5 & 2 & 5 \\ \hline
+תוצאה עסקית & 0.25 & 4 & 2 & 4 \\ \hline
+עבודה בטקסט חופשי & 0.20 & 1 & 5 & 4 \\ \hline
+שקיפות והסבר ההחלטה & 0.15 & 5 & 2 & 4 \\ \hline
+עלות ומורכבות פיתוח & 0.10 & 4 & 3 & 3 \\ \hline
+\textbf{ציון משוקלל $S_j$} & \textbf{1.00} & \textbf{3.85} & \textbf{2.70} & \textbf{4.20} \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\begin{ltr}
+\begin{tikzpicture}
+\begin{axis}[ybar,width=10.5cm,height=3.9cm,ymin=0,ymax=5,bar width=1.1cm,
+  symbolic x coords={A,B,C},xtick=data,
+  xticklabels={\he{כללים בלבד},\he{מודל שפה בלבד},\he{היברידית}},
+  nodes near coords,nodes near coords style={font=\small},
+  ymajorgrids,grid style={black!12},tick label style={font=\small},enlarge x limits=0.35,
+  ylabel={$S_j$},label style={font=\small}]
+\addplot[fill=ngNavy!70,draw=ngNavy] coordinates {(A,3.85) (B,2.70) (C,4.20)};
+\end{axis}
+\end{tikzpicture}
+\end{ltr}
+\caption{הציון המשוקלל של שלוש החלופות}\label{fig:design-bars}
+\end{figure}
+
+הציונים מנומקים כך. חלופות 1 ו-3 מקבלות 5 בעמידה בגבולות, משום שבשתיהן ההצעה נקבעת בקוד, ואפשר להוכיח בבדיקות שהיא אינה חורגת. חלופה 2 מקבלת 2, משום שהיא נשענת על כך שהמודל יציית להוראה, והספרות מראה שאפשר להשפיע עליו~\cite{bianchi2024arena,greshake2023injection}. בתוצאה העסקית, חלופות 1 ו-3 מפעילות אותם כללים ולכן מקבלות אותו ציון, וחלופה 2 מקבלת 2 לפי ההרצה הקטנה ולפי מאמר הדגל. בטקסט חופשי, חלופה 1 מקבלת 1 משום שאינה קוראת דואר אלקטרוני כלל, וחלופה 3 מקבלת 4 ולא 5, משום שתשובה לא ברורה מועברת בה לקניין.
+
+\subsection{בדיקת רגישות}
+
+הבחירה תלויה במשקל שניתן לעבודה בטקסט חופשי, ולכן נבדק מה קורה כשמשנים אותו. באיור~\ref{fig:design-sens} משקל זה משתנה מ-0 עד 0.30, על חשבון המשקל של עלות ומורכבות הפיתוח, ושאר המשקלים קבועים.
+
+\begin{figure}[h]
+\centering
+\begin{ltr}
+\begin{tikzpicture}
+\begin{axis}[width=9.5cm,height=4.3cm,xmin=0,xmax=0.3,ymin=2,ymax=5,
+  xlabel={\he{המשקל של עבודה בטקסט חופשי}},ylabel={$S_j$},
+  grid=major,grid style={black!12},tick label style={font=\small,/pgf/number format/fixed},label style={font=\small},
+  legend style={at={(1.04,0.5)},anchor=west,font=\small,draw=none},legend cell align=left]
+\addplot[black!60,very thick,dashed,domain=0:0.3] {4.45-3*x};
+\addlegendentry{\he{כללים בלבד}}
+\addplot[ngOrange,very thick,dotted,domain=0:0.3] {2.3+2*x};
+\addlegendentry{\he{מודל שפה בלבד}}
+\addplot[ngNavy,very thick,domain=0:0.3] {4.0+x};
+\addlegendentry{\he{היברידית}}
+\draw[black!45,thin] (axis cs:0.1125,2) -- (axis cs:0.1125,5);
+\draw[ngRed,thin] (axis cs:0.2,2) -- (axis cs:0.2,5);
+\end{axis}
+\end{tikzpicture}
+\end{ltr}
+\caption{בדיקת רגישות: הציון כפונקציה של המשקל של עבודה בטקסט חופשי. הקו האדום הוא המשקל שנבחר, 0.20, והקו האפור הוא נקודת ההיפוך, 0.11}\label{fig:design-sens}
+\end{figure}
+
+מאיור~\ref{fig:design-sens} עולה שחלופה 3 נשארת ראשונה כל עוד המשקל של עבודה בטקסט חופשי גבוה מ-0.11. מתחת לערך הזה חלופה 1 עוקפת אותה. כלומר, הבחירה אינה רגישה לשינוי קטן במשקל, אך היא נשענת על ההנחה שספקים ישיבו בדואר אלקטרוני ולא בטופס. אם הארגון יחייב ספקים לעבוד בפורטל מובנה, חלופה 1 תהיה עדיפה. נבדק גם מצב שבו כל חמשת המשקלים שווים, 0.20 כל אחד: הציונים הם 3.80, 2.80 ו-4.00, והדירוג נשמר.
+
+\begin{keybox}[ההכרעה]
+נבחרה חלופה 3, ההיברידית, בציון 4.20 מול 3.85 ו-2.70. היא היחידה שמקבלת ציון גבוה גם בעמידה בגבולות וגם בעבודה בטקסט חופשי.
+\end{keybox}
+
+\section{ארכיטקטורת המערכת}
+
+איור~\ref{fig:design-arch} מציג את תת-המערכות של הפתרון שנבחר ואת הממשקים ביניהן. העיקרון המנחה הוא הפרדה: מודל השפה אינו רואה את מחיר המטרה ואת הקו האדום, ואינו יכול לשלוח הודעה בעצמו.
+
+\begin{figure}[h]
+\centering
+\begin{ltr}
+\begin{tikzpicture}[
+  box/.style={draw=black!45,rounded corners,minimum height=1.0cm,text width=2.75cm,align=center,font=\footnotesize},
+  arr/.style={-Stealth,black!55}]
+  \node[box,fill=black!8] (sup) at (0,0) {\he{ספקים}};
+  \node[box,fill=ngGreen!18] (mail) at (3.6,0) {\he{ערוץ דואר אלקטרוני}};
+  \node[box,fill=ngOrange!22] (read) at (7.2,1.0) {\he{קריאה: מודל שפה מחלץ מחיר וזמן אספקה}};
+  \node[box,fill=ngOrange!22] (write) at (7.2,-1.0) {\he{ניסוח: מודל שפה כותב את ההודעה}};
+  \node[box,fill=ngBlue] (eng) at (11.0,1.0) {\he{מנוע ההחלטה: כללים בקוד}};
+  \node[box,fill=ngBlue] (guard) at (11.0,-1.0) {\he{שומר הקו האדום ומדיניות השליחה}};
+  \node[box,fill=ngNavy!18] (db) at (11.0,2.55) {\he{מאגר: פריטים, ספקים, יומן}};
+  \node[box,fill=ngNavy!18] (rank) at (7.2,2.55) {\he{דירוג ספקים והמלצה}};
+  \node[box,fill=ngRed!15] (human) at (11.0,-2.55) {\he{הקניין: לוח בקרה והתראות}};
+  \draw[arr,Stealth-Stealth] (sup)--(mail);
+  \draw[arr] (mail) |- (read);
+  \draw[arr] (read)--(eng);
+  \draw[arr] (eng)--(guard);
+  \draw[arr] (guard)--(write);
+  \draw[arr] (write) -| (mail);
+  \draw[arr,Stealth-Stealth] (eng)--(db);
+  \draw[arr] (db)--(rank);
+  \draw[arr,Stealth-Stealth] (guard)--(human);
+\end{tikzpicture}
+\end{ltr}
+\caption{ארכיטקטורת המערכת: תת-המערכות והממשקים ביניהן}\label{fig:design-arch}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{ערוץ הדואר האלקטרוני:} שולח הודעות ומקבל תשובות, ומשייך כל תשובה למשא ומתן שלה לפי מזהה בשורת הנושא.
+\item \textbf{קריאה:} מודל השפה מחלץ מתשובת הספק מבנה קבוע: סוג התשובה, מחיר, מטבע, זמן אספקה ורמת ביטחון. תוכן ההודעה מטופל כנתונים בלבד. תשובה לא ברורה, שאלה של הספק או מטבע אחר מועברים לקניין.
+\item \textbf{מנוע ההחלטה:} מחשב את ההצעה הבאה לפי הכללים שבסעיף~\ref{sec:design-rules}. הוא מקבל מספרים בלבד, ולכן טקסט בהודעת הספק אינו יכול לשנות את החלטתו.
+\item \textbf{שומר הקו האדום ומדיניות השליחה:} בודק כל הצעה מול הגבולות, וקובע אם ההודעה נשלחת מיד או ממתינה לאישור.
+\item \textbf{ניסוח:} מודל השפה מקבל את ההחלטה, למשל "הצע 0.095 דולר ליחידה ו-15 ימים", ומנסח הודעה. הוא אינו מקבל את מחיר המטרה או את הקו האדום, ולכן אינו יכול לחשוף אותם.
+\item \textbf{מאגר ודירוג:} כל ההודעות וההחלטות נשמרות ביומן. בסיום, ההצעות הסופיות מדורגות בשיטת \en{TOPSIS}~\cite{hwang1981multiple} לפי מחיר, זמן אספקה, איכות הספק וסיכון המדינה.
+\item \textbf{שכבת התכנון:} מועצת סוכנים וזיכרון ספקים, שקובעים לכל פריט את הפרמטרים של מנוע ההחלטה. היא מתוארת בסעיף~\ref{sec:design-council}.
+\item \textbf{הקניין:} מגדיר את הכללים, מאשר החלטות מחייבות בלוח הבקרה, ומקבל התראה כשנדרש אישור.
+\end{itemize}
+
+\section{כללי ההחלטה של הסוכן}\label{sec:design-rules}
+
+כללי ההחלטה נשענים על המודל של \en{Faratin} ועמיתיו~\cite{faratin1998negotiation}, ומשלבים טקטיקה תלוית זמן עם טקטיקה תלוית התנהגות. הצעת המחיר של הקונה בסבב $r$ מתוך $R$ סבבים היא:
+\begin{equation}\label{eq:design-offer}
+p_r=\min\Big(\lambda\,p_r^{\mathrm{time}}+(1-\lambda)\,p_r^{\mathrm{tft}},\ \ c_r\Big)
+\end{equation}
+במשוואה~\ref{eq:design-offer}, $p_r^{\mathrm{time}}$ היא ההצעה לפי הטקטיקה תלוית הזמן שבמשוואה~\ref{eq:lit-offer}, $p_r^{\mathrm{tft}}$ היא ההצעה לפי עין תחת עין יחסית שבמשוואה~\ref{eq:lit-tft}, $\lambda$ הוא המשקל ביניהן, ו-$c_r$ היא תקרת המחיר בסבב $r$. חמישה כללים משלימים את המשוואה:
+
+\begin{enumerate}
+\item \textbf{פתיחה ושילוב:} הקונה פותח 6\% מתחת למחיר המטרה, ו-$\lambda=0.5$, כלומר משקל שווה לזמן ולהתנהגות הספק.
+\item \textbf{תקרת מחיר:} מחיר המטרה הוא התקרה ברוב הסבבים. המרווח שבין מחיר המטרה לקו האדום נפתח רק בשני הסבבים האחרונים.
+\item \textbf{דחיפות:} בפריט דחוף הסוכן מוותר מהר על המחיר ומחזיק בזמן האספקה ($\beta=1.6$ למחיר ו-$\beta=0.4$ לזמן). בפריט שאינו דחוף הוא נוהג הפוך ($\beta=0.35$ ו-$\beta=1.5$).
+\item \textbf{קבלה:} הסוכן מקבל הצעה כשהיא טובה לפחות כמו ההצעה שהוא עצמו היה מציע בסבב הבא, לפי ציון משוקלל של מחיר וזמן אספקה כמו במשוואה~\ref{eq:lit-score}.
+\item \textbf{תחרות:} כשבידי הסוכן הצעה טובה יותר מספק אחר, הוא מציין זאת בפני הספק היקר, בלי לחשוף את שם המתחרה. הוא מציין רק הצעות שהתקבלו בפועל, ואינו מציע יותר ממה שמתחרה כבר ביקש.
+\end{enumerate}
+
+הערכים המספריים הם נקודת מוצא מסימולציית ההיתכנות. הם יישמרו בקובץ הגדרות אחד, ויכוונו מחדש כשיתקבלו נתוני הארגון.
+
+\section{שכבת התכנון: מועצת סוכנים וזיכרון ספקים}\label{sec:design-council}
+
+בכללי ההחלטה שבסעיף~\ref{sec:design-rules} הערכים זהים לכל הפריטים ולכל הספקים, למשל הצעת פתיחה 6\% מתחת למחיר המטרה. אבל ספקים מתנהגים אחרת זה מזה, ולפי טבלה~\ref{tab:problem-history} רוב הפריטים נרכשו מספק אחד בלבד, כך שיש היסטוריה ארוכה על כל ספק. לכן מעל הסוכן ההיברידי תיבנה שכבת תכנון משני רכיבים: מועצה של סוכני \en{AI} שדנה בכל פריט וקובעת את האסטרטגיה, וזיכרון ספקים שמזין את הדיון. איור~\ref{fig:design-council} מציג את השכבה. היא הרחבה של חלופה 3 ולא חלופה חדשה: היא אינה משנה את התשובה לשאלה מי מחליט על ההצעה בכל סבב, ולכן מטריצת ההחלטה נשארת בעינה.
+
+\begin{figure}[h]
+\centering
+\begin{ltr}
+\begin{tikzpicture}[
+  box/.style={draw=black!45,rounded corners,minimum height=0.95cm,align=center,font=\footnotesize},
+  arr/.style={-Stealth,black!55}]
+  \node[box,fill=ngNavy!18,text width=4.2cm] (chair) at (0,1.25) {\he{יו"ר: מנהל את הדיון ומסכם תוכנית}};
+  \node[box,fill=ngNavy!10,text width=2.1cm] (m1) at (5.2,0) {\he{אנליסט ספקים}};
+  \node[box,fill=ngNavy!10,text width=2.1cm] (m2) at (2.6,0) {\he{אנליסט מחיר}};
+  \node[box,fill=ngNavy!10,text width=2.1cm] (m3) at (0,0) {\he{תפעול ומועדים}};
+  \node[box,fill=ngNavy!10,text width=2.1cm] (m4) at (-2.6,0) {\he{סיכונים וציות}};
+  \node[box,fill=ngNavy!10,text width=2.1cm] (m5) at (-5.2,0) {\he{פרקליט השטן}};
+  \node[draw=ngNavy,dashed,rounded corners,fit=(chair)(m1)(m5),inner sep=0.22cm,
+    label={[font=\small\bfseries]above:\he{מועצת הסוכנים}}] (council) {};
+  \node[box,fill=ngBlue,text width=6cm] (plan) at (1.3,-2.1) {\he{תוכנית אסטרטגיה: בדיקה בקוד ואישור הקניין}};
+  \node[box,fill=ngBlue,text width=6cm] (agent) at (1.3,-3.5) {\he{הסוכן ההיברידי: כללים בקוד ושומר הקו האדום}};
+  \node[box,fill=black!8,text width=6cm] (sup) at (1.3,-4.9) {\he{ספקים, בדואר אלקטרוני}};
+  \node[box,fill=ngGreen!18,text width=2.4cm,minimum height=2.35cm] (mem) at (-4.7,-2.8) {\he{זיכרון ספקים}\\ \en{(Graphiti)}};
+  \draw[arr] (plan.north |- council.south) -- (plan.north);
+  \draw[arr] (plan)--(agent);
+  \draw[arr,Stealth-Stealth] (agent)--(sup);
+  \draw[arr] (agent.west) -- node[above,font=\footnotesize] {\he{כתיבה}} (mem.east |- agent.west);
+  \draw[arr] (mem.north) -- node[right,font=\footnotesize] {\he{קריאה}} (mem.north |- council.south);
+  \draw[arr,dashed] (agent.east) -- ++(0.7,0) coordinate (t) -- node[pos=0.5,right,font=\footnotesize] {\he{אירוע חריג}} (t |- council.south);
+\end{tikzpicture}
+\end{ltr}
+\caption{שכבת התכנון: המועצה קוראת מזיכרון הספקים ומפיקה תוכנית, והסוכן ההיברידי מבצע אותה}\label{fig:design-council}
+\end{figure}
+
+טבלה~\ref{tab:design-council} מפרטת את חברי המועצה. החלוקה לתפקידים נועדה לכך שכל שיקול יקבל קול בדיון, וחבר המועצה שתפקידו לבקר את התוכנית נשען על הממצא שמודל יחיד מתקשה לערער על תשובה שהוא בטוח בה~\cite{liang2024divergent}.
+
+\begin{table}[h]
+\centering\small
+\caption{חברי המועצה: מה כל אחד מביא לדיון וממה הוא קורא}\label{tab:design-council}
+\begin{tabular}{|Y{2.6cm}|Y{6.9cm}|Y{4.0cm}|}
+\hline
+\thead{חבר המועצה} & \thead{מה הוא מביא לדיון} & \thead{מקור המידע} \\ \hline
+אנליסט ספקים & התנהגות הספק: קצב הוויתור, עמידה במועדים ותוצאות משא ומתן קודם & זיכרון הספקים \\ \hline
+אנליסט מחיר & מחיר סביר לפריט: מחיר הקטלוג, מחירים ששולמו בעבר וההפרש בין מפיץ ליצרן & היסטוריית ההזמנות \\ \hline
+תפעול ומועדים & דחיפות הצורך ועלות העיכוב, למשל המחיר של הזמנת חירום & דרישת הרכש \\ \hline
+סיכונים וציות & ספקים מאושרים, תקן \en{AS9100}, תלות בספק יחיד ומגבלות יצוא & קובץ הספקים המאושרים \\ \hline
+פרקליט השטן & ביקורת על התוכנית המוצעת, למשל כיצד הספק עלול להגיב לה & התוכנית המוצעת \\ \hline
+יו"ר & ניהול הדיון וסיכום תוכנית אחת במבנה קבוע, כולל ההסתייגויות & כל מה שנאמר בדיון \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item \textbf{מה המועצה מפיקה:} תוכנית אסטרטגיה במבנה קבוע: לאילו ספקים לפנות ובאיזה סדר, הצעת הפתיחה, הפרמטרים $\beta$ ו-$\lambda$ של משוואה~\ref{eq:design-offer}, מספר הסבבים, האם לציין הצעה מתחרה, מה חשוב יותר בפריט, ומתי לחזור למועצה. המועצה אינה כותבת לספק.
+\item \textbf{בדיקה ואישור:} בודק בקוד מוודא שהתוכנית בתוך הגבולות: הצעת הפתיחה מתחת לקו האדום, הספקים מאושרים והפרמטרים בטווח המותר. תוכנית שנכשלת נדחית, והסוכן חוזר לערכי ברירת המחדל. תוכנית שעברה מוצגת לקניין לאישור.
+\item \textbf{מתי המועצה מתכנסת:} לפני הפנייה הראשונה; באירוע חריג, כמו מבוי סתום, הצעה קרובה לקו האדום, הצעה מתחרה מפתיעה או מחצית מהסבבים בלי התקדמות; ואחרי הסגירה, לתחקיר קצר שנשמר בזיכרון. היא אינה מתכנסת בכל סבב, כדי לעמוד באילוץ העלות REQ-CON-05. הדיון מוגבל לשני סבבים, והיו"ר מסכם גם כשאין הסכמה.
+\item \textbf{מה נשמר בזיכרון:} עובדות שחולצו מהודעות הספקים, סיכום של כל משא ומתן, היסטוריית ההזמנות כעובדות מובנות, וההחלטות של המועצה עם הנימוק שלהן. הזיכרון ייבנה על \en{Graphiti}~\cite{rasmussen2025zep,graphiti2025repo}, משום שהוא שומר מתי כל עובדה הייתה בתוקף. למשל, מחיר שספק הציע בשנה שעברה נשמר, אך מסומן כמי שאינו בתוקף עוד.
+\end{itemize}
+
+שני עקרונות שומרים על הבטיחות של השכבה. ראשית, המועצה מייעצת ואינה אוכפת: הקו האדום, מחיר המטרה וההחלטה בכל סבב נשארים בקוד (REQ-AGT-10). שנית, המועצה משתמשת בעובדה מהזיכרון רק כשיש לה מקור, הודעה או רשומה שאפשר להצביע עליה (REQ-AGT-11). כך השכבה מתאימה את האסטרטגיה לכל ספק, בלי לוותר על ההפרדה שבזכותה נבחרה חלופה 3.
+
+\needspace{9\baselineskip}
+\section{זרימת הנתונים ומדיניות האישורים}
+
+איור~\ref{fig:design-flow} מתאר את מסלול המידע עבור פריט אחד, מהגדרת הפריט ועד ההמלצה על ספק.
+
+\begin{figure}[H]
+\centering
+\begin{ltr}
+\begin{tikzpicture}[node distance=0.4cm,
+  box/.style={draw=black!45,rounded corners,minimum height=1.1cm,text width=1.85cm,align=center,font=\footnotesize}]
+  \node[box,fill=ngGreen!18] (f) {\he{6. דירוג והמלצה לקניין}};
+  \node[box,fill=ngBlue,right=of f] (e) {\he{5. החלטה, בדיקה ואישור}};
+  \node[box,fill=ngOrange!22,right=of e] (d) {\he{4. קריאת התשובה}};
+  \node[box,fill=black!8,right=of d] (c) {\he{3. בקשת הצעת מחיר}};
+  \node[box,fill=ngBlue,right=of c] (b) {\he{2. סינון ספקים}};
+  \node[box,fill=black!8,right=of b] (a) {\he{1. פריט: כמות, יעדים וגבולות}};
+  \draw[-Stealth,black!55] (a)--(b); \draw[-Stealth,black!55] (b)--(c); \draw[-Stealth,black!55] (c)--(d); \draw[-Stealth,black!55] (d)--(e); \draw[-Stealth,black!55] (e)--(f);
+  \draw[-Stealth,black!55,dashed] (e.south) -- ++(0,-0.55) -| node[pos=0.25,below,font=\footnotesize] {\he{הצעת נגד, עד 8 סבבים}} (d.south);
+\end{tikzpicture}
+\end{ltr}
+\caption{זרימת הנתונים עבור פריט אחד, מהגדרת הפריט ועד ההמלצה על ספק}\label{fig:design-flow}
+\end{figure}
+
+בשלב 2 נפסלים ספקים שאינם עומדים בכללי הסינון של הדרישה REQ-AGT-06. בין שלב 2 לשלב 3 מתכנסת המועצה וקובעת את התוכנית, ובשלב 5 היא מתכנסת שוב אם קרה אירוע חריג. שלבים 4 ו-5 חוזרים עד שנסגרת עסקה או עד שהסוכן פורש. בשלב 5 קובעת מדיניות השליחה, שבטבלה~\ref{tab:design-policy}, אילו הודעות יוצאות לבד ואילו ממתינות לקניין.
+
+\begin{table}[h]
+\centering\small
+\caption{מדיניות השליחה: מה נשלח אוטומטית ומה ממתין לאישור הקניין}\label{tab:design-policy}
+\begin{tabular}{|Y{6.6cm}|Y{6.9cm}|}
+\hline
+\thead{נשלח אוטומטית} & \thead{ממתין לאישור הקניין} \\ \hline
+הצעת נגד במחיר המטרה או מתחתיו & ההודעה הראשונה לכל ספק חדש \\ \hline
+תזכורת לספק שלא השיב & הצעה מעל מחיר המטרה \\ \hline
+ & תוכנית האסטרטגיה של המועצה לכל פריט \\ \hline
+ & סגירת עסקה או פרישה מהמשא ומתן \\ \hline
+ & הפעם הראשונה שמציינים לספק הצעה מתחרה \\ \hline
+ & תשובה לא ברורה, שאלה של הספק או מטבע אחר \\ \hline
+\end{tabular}
+\end{table}
+
+מטבלה~\ref{tab:design-policy} עולה שהסוכן אוטונומי רק בתחום שבו טעות אינה מחייבת את הארגון. זו הרמה השנייה מבין שלוש רמות האוטונומיה שייבחנו בניסוי של שאלת המשנה, שבסעיף~\ref{sec:problem-rq}. מדיניות השליחה תוגדר בקובץ ההגדרות, כך שאפשר יהיה לעבור בין הרמות בלי לשנות קוד. לכך מצטרפים שלושה בלמים: מכסה יומית של הודעות, מרווח זמן מזערי בין הודעות לאותו ספק, ומתג שעוצר את כל השליחה.
+
+\section{החדשנות והערך המוסף}
+
+החדשנות היא בשילוב, ולא ברכיב בודד. יש לה ארבעה מרכיבים, וכל אחד עונה על חלק מפער הידע שהוגדר בפרק~\ref{ch:literature}.
+
+\begin{enumerate}
+\item \textbf{הרחבת ההפרדה למשא ומתן רכש מלא.} מאמר הדגל הפריד בין קביעת המחיר לניסוח מול מוכר יחיד ועל מחיר בלבד~\cite{xia2024bargaining}. כאן ההפרדה חלה על שני נושאים ועל כמה ספקים במקביל.
+\item \textbf{מודל שפה גם כקורא, לא רק כמנסח.} הספק כותב בחופשיות, ולכן נוסף רכיב קריאה, ומנוע ההחלטה מקבל ממנו מספרים בלבד.
+\item \textbf{גבול שנאכף בקוד ואוטונומיה מדורגת.} הקו האדום אינו הוראה למודל אלא בדיקה בקוד, והאישור האנושי נדרש רק להחלטות מחייבות.
+\item \textbf{מועצת סוכנים עם זיכרון, מעל כללים שנאכפים בקוד.} דיון בין סוכנים וזיכרון לסוכנים נבחנו עד כה על שאלות ידע~\cite{du2023debate,rasmussen2025zep}. כאן הם משמשים לתכנון אסטרטגיה מול ספק מסוים, ותרומתם נמדדת בתוצאה עסקית, בניסוי שמפריד בין תרומת המועצה לתרומת הזיכרון.
+\end{enumerate}

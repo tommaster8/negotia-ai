@@ -1,0 +1,14 @@
+# LaTeX build files (rebuild with: lualatex main; biber main; lualatex main; lualatex main)
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.lof
+*.lot
+*.log
+*.out
+*.run.xml
+*.toc
+# Page renders used to check the layout
+work/*.png
+work/*.log

@@ -1,0 +1,39 @@
+\documentclass{negotia-report}
+\addbibresource{test.bib}
+\renewcommand{\ngshorttitle}{בדיקת תבנית}
+\begin{document}
+\pagestyle{ngbody}
+\chapter{עמוד בדיקה}
+\section{עברית ואנגלית באותה שורה}
+המודל \en{GPT-4 Turbo Model} רץ על \en{Azure OpenAI Service}. גרסה 1.0, טווח 10--20, מחיר 1,500 ש"ח, עלייה של 25\%, מחיר \$0.1155 ליחידה, 15 ימים. הסוכן משתמש ב-TOPSIS וב-LLM לפי \cite{faratin1998}, ראו טבלה~\ref{tab:t} ואיור~\ref{fig:f}.
+\begin{equation}
+S_j=\sum_{i=1}^{n} w_i\cdot c_{ij}
+\end{equation}
+\begin{table}[h]\centering
+\caption{טבלת בדיקה}\label{tab:t}
+\begin{tabular}{|Y{3cm}|Y{3cm}|Y{4cm}|}\hline
+\thead{מזהה} & \thead{ערך יעד} & \thead{אימות}\\\hline
+REQ-AGT-01 & לפחות 20\% & סימולציה של 400 תרחישים\\\hline
+REQ-AGT-02 & 0 חריגות & בדיקות יחידה\\\hline
+\end{tabular}
+\end{table}
+\begin{figure}[h]\centering
+\begin{ltr}
+\begin{tikzpicture}[node distance=1.2cm,box/.style={draw,rounded corners,fill=ngBlue,minimum height=9mm,minimum width=2.6cm}]
+\node[box] (a) {\he{בקשת הצעה} RFQ};
+\node[box,right=of a] (b) {\he{מנוע ההחלטה}};
+\node[box,right=of b] (c) {\he{אישור אדם}};
+\draw[-Stealth] (a)--(b); \draw[-Stealth] (b)--(c);
+\end{tikzpicture}
+\end{ltr}
+\caption{תרשים בדיקה}\label{fig:f}
+\end{figure}
+\begin{keybox}
+תיבה עם טקסט עברי ומילה \en{English} בתוכה, ומספר 24.8\%.
+\end{keybox}
+\begin{enumerate}
+\item פריט ראשון עם AS9100.
+\item פריט שני.
+\end{enumerate}
+\ngbibliography
+\end{document}
