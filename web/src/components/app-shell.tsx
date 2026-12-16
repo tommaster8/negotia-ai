@@ -9,6 +9,7 @@ import {
   Handshake,
   Package,
   Building2,
+  BookOpen,
   FlaskConical,
   Network,
   Settings,
@@ -33,6 +34,7 @@ const NAV = [
 ];
 const NAV_BOTTOM = [
   { href: "/memory", label: "זיכרון ספקים", icon: Network },
+  { href: "/report-graph", label: "גרף הדוח", icon: BookOpen },
   { href: "/research", label: "מחקר", icon: FlaskConical },
   { href: "/settings", label: "הגדרות", icon: Settings },
 ];

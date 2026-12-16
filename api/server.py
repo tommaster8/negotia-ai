@@ -648,3 +648,26 @@ def memory_search(q: str, history: bool = False):
         if not hasattr(memory, "search"):
             raise HTTPException(400, "החיפוש זמין רק בזיכרון של Graphiti")
         return {"results": [_fact_json(f) for f in memory.search(q, limit=15, current_only=not history)]}
+
+
+# --- knowledge graph of the preliminary design report (Graphify) ---------------------
+report_lock = threading.Lock()
+
+
+@app.get("/api/report/graph")
+def report_graph(rebuild: bool = False):
+    """Graphify's graph.html of the report and its sources, rebuilt when a chapter or the
+    reference list changed since the last build (report/build_graph.py, no model calls)."""
+    import subprocess
+    import sys
+
+    report = ROOT / "report"
+    out = report / "graphify-out" / "graph.html"
+    sources = [report / "references.bib", *(report / "chapters").glob("*.tex")]
+    with report_lock:
+        stale = not out.exists() or max(p.stat().st_mtime for p in sources) > out.stat().st_mtime
+        if rebuild or stale:
+            done = subprocess.run([sys.executable, str(report / "build_graph.py")], capture_output=True, text=True)
+            if done.returncode != 0:
+                raise HTTPException(500, f"בניית הגרף נכשלה: {(done.stderr or done.stdout)[-500:]}")
+    return FileResponse(out, media_type="text/html", headers={"Cache-Control": "no-store"})

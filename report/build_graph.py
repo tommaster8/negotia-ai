@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -199,6 +200,8 @@ def main() -> None:
                           capture_output=True, text=True)
     if done.returncode != 0:
         sys.exit(done.stderr or done.stdout)
+    for backup in out.glob("20*-*-*"):  # Graphify keeps a dated copy of the previous build
+        shutil.rmtree(backup, ignore_errors=True)
     kinds = {}
     for n in graph["nodes"]:
         kinds[n["kind"]] = kinds.get(n["kind"], 0) + 1
