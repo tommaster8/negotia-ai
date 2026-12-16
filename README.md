@@ -177,3 +177,11 @@ cd web && npm install
 ```bash
 GRAPHIFY_BACKEND=none .venv/bin/graphify update .
 ```
+
+## גרף הידע של הדוח המכין
+
+`report/graphify-out/` מכיל גרף ידע של הדוח ושל מה שהוא נשען עליו: פרקים וסעיפים, כל מקור ב-`references.bib` לפי סוגו עם המחברים ומקום הפרסום, איזה סעיף מצטט איזה מקור, איורים וטבלאות, מושגים מרשימת הקיצורים, סימולציית ההיתכנות ומאגר ההזמנות. נבנה מקובצי ה-LaTeX בקוד, בלי מודל שפה:
+
+```bash
+.venv/bin/python report/build_graph.py
+```

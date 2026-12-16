@@ -12,3 +12,7 @@
 # Page renders used to check the layout
 work/*.png
 work/*.log
+# Graphify run state and dated backups (rebuild with: .venv/bin/python report/build_graph.py)
+graphify-out/.graphify_*
+graphify-out/20*/
+graphify-out/cache/
