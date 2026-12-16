@@ -10,6 +10,7 @@ import {
   Package,
   Building2,
   FlaskConical,
+  Network,
   Settings,
   Mail,
   RefreshCw,
@@ -31,6 +32,7 @@ const NAV = [
   { href: "/suppliers", label: "ספקים", icon: Building2 },
 ];
 const NAV_BOTTOM = [
+  { href: "/memory", label: "זיכרון ספקים", icon: Network },
   { href: "/research", label: "מחקר", icon: FlaskConical },
   { href: "/settings", label: "הגדרות", icon: Settings },
 ];

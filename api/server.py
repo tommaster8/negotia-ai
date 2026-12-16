@@ -17,12 +17,13 @@ from typing import List, Optional
 import pandas as pd
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from negotia import item_admin, supplier_admin
 from negotia.buyer import BUYERS
 from negotia.channels import EmailChannel, email_configured
-from negotia.data import DEFAULT_RULES, ITEMS, load_items, load_rules, load_suppliers
+from negotia.data import DEFAULT_RULES, ITEMS, ROOT, load_items, load_rules, load_suppliers
 from negotia.decision import CRITERIA, explain, rank_deals
 from negotia.discover import find_suppliers
 from negotia.experiment import run_experiment, summarize
@@ -562,3 +563,88 @@ def research_scenario(index: int):
                       for t in r.transcript],
         } for r in o.results],
     }
+
+
+# --- supplier memory (Graphiti, filled from the simulation) ---------------------------
+memory_view: dict = {"memory": None, "items": [], "seed": 0, "persona": None}
+memory_lock = threading.Lock()
+
+
+class MemoryBody(BaseModel):
+    seed: int = 0
+    persona: Optional[str] = None  # None = each supplier's own persona
+
+
+def _fact_json(f) -> dict:
+    return {"id": f.id, "supplier_id": f.supplier_id, "relation": f.relation, "value": f.value, "text": f.text,
+            "category": f.category, "source": f.source, "valid_at": f.valid_at, "invalid_at": f.invalid_at}
+
+
+def _build_memory(seed: int, persona: Optional[str]) -> None:
+    from negotia.memory import fill_from_simulation, new_memory
+
+    rules = load_rules()
+    old = memory_view["memory"]
+    memory = new_memory({**rules, "memory": {**rules.get("memory", {}), "graphiti_path": None}})
+    items = fill_from_simulation(memory, rules, seed=seed, persona=persona)
+    memory_view.update(memory=memory, items=items, seed=seed, persona=persona)
+    if old is not None:
+        old.close()
+
+
+def _memory_payload() -> dict:
+    memory = memory_view["memory"]
+    names = {s.supplier_id: s for s in load_suppliers()}
+    facts = memory.all_facts()
+    used = sorted({f.supplier_id for f in facts})
+    return {
+        "backend": type(memory).__name__, "seed": memory_view["seed"], "persona": memory_view["persona"],
+        "items": [{"sku": i.sku, "description": i.description, "category": i.category} for i in memory_view["items"]],
+        "suppliers": [{"supplier_id": s, "name": names[s].name if s in names else s,
+                       "kind": names[s].kind if s in names else "", "country": names[s].country if s in names else ""}
+                      for s in used],
+        "facts": [_fact_json(f) for f in facts],
+    }
+
+
+@app.get("/api/memory")
+def memory_get():
+    """The supplier memory, built on first use from one simulated pass over the sample items."""
+    with memory_lock:
+        if memory_view["memory"] is None:
+            _build_memory(0, None)
+        return _memory_payload()
+
+
+@app.post("/api/memory/build")
+def memory_build(body: MemoryBody):
+    if body.persona is not None and body.persona not in PERSONAS:
+        raise HTTPException(400, "פרופיל ספק לא מוכר")
+    with memory_lock:
+        _build_memory(body.seed, body.persona)
+        return _memory_payload()
+
+
+@app.get("/api/memory/graphify")
+def memory_graphify():
+    """The current supplier memory as a Graphify graph (graph.html), built locally with no model calls."""
+    from negotia.graphify_export import export
+
+    with memory_lock:
+        if memory_view["memory"] is None:
+            _build_memory(0, None)
+        names = {s.supplier_id: s.name for s in load_suppliers()}
+        out = export(memory_view["memory"], ROOT / "results" / "memory_graph", names)
+    return FileResponse(out / "graph.html", media_type="text/html")
+
+
+@app.get("/api/memory/search")
+def memory_search(q: str, history: bool = False):
+    """Graphiti's hybrid search (keywords + vectors) over the facts."""
+    with memory_lock:
+        if memory_view["memory"] is None:
+            _build_memory(0, None)
+        memory = memory_view["memory"]
+        if not hasattr(memory, "search"):
+            raise HTTPException(400, "החיפוש זמין רק בזיכרון של Graphiti")
+        return {"results": [_fact_json(f) for f in memory.search(q, limit=15, current_only=not history)]}

@@ -59,3 +59,21 @@ def test_graphiti_keeps_the_graph_between_runs(tmp_path):
 def test_backend_comes_from_the_rules():
     assert isinstance(new_memory({"memory": {"backend": "graphiti"}}), GraphitiMemory)
     assert type(new_memory({"memory": {"backend": "local"}})) is SupplierMemory
+
+
+def test_memory_api_builds_lists_and_searches():
+    from fastapi.testclient import TestClient
+
+    import api.server as server
+
+    client = TestClient(server.app)  # no "with": the inbox watcher does not start
+    data = client.get("/api/memory").json()
+    assert data["backend"] == "GraphitiMemory" and len(data["items"]) == 20 and data["facts"]
+    assert {f["supplier_id"] for f in data["facts"]} == {s["supplier_id"] for s in data["suppliers"]}
+    rebuilt = client.post("/api/memory/build", json={"seed": 1, "persona": "tough"}).json()
+    assert rebuilt["persona"] == "tough" and rebuilt["facts"]
+    assert client.post("/api/memory/build", json={"persona": "nope"}).status_code == 400
+    hits = client.get("/api/memory/search", params={"q": "walked away"}).json()["results"]
+    assert hits and all(h["relation"] == "no_deal" for h in hits)
+    page = client.get("/api/memory/graphify")
+    assert page.status_code == 200 and "graphify" in page.text.lower()
