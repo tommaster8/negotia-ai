@@ -11,3 +11,8 @@ data/*.db
 data/items.csv
 data/suppliers_live.csv
 data/archive/
+
+# Graphify: graph.json, graph.html and GRAPH_REPORT.md of the code may be committed; caches stay local
+graphify-out/cache/
+graphify-out/.graphify_*
+graphify-out/manifest.json

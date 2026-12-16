@@ -166,6 +166,16 @@ class GraphitiMemory(SupplierMemory):
         self._run(go())
         return ep
 
+    def episode(self, episode_id: str) -> Optional[Episode]:
+        """episode_id is what a fact's source holds: the episode node's uuid."""
+        async def go():
+            try:
+                return await EpisodicNode.get_by_uuid(self.g.driver, episode_id)
+            except Exception:  # no such episode
+                return None
+        node = self._run(go())
+        return Episode(episode_id, node.name, _t(node.valid_at) or 0, node.content) if node else None
+
     def add_fact(self, episode: Episode, supplier_id: str, relation: str, value, text: str, category: str) -> Fact:
         when = EPOCH + timedelta(days=episode.time)
 
@@ -188,6 +198,14 @@ class GraphitiMemory(SupplierMemory):
             await edge.save(self.g.driver)
             return self._fact(edge)
         return self._run(go())
+
+    def all_facts(self) -> List[Fact]:
+        async def go():
+            try:
+                return await EntityEdge.get_by_group_ids(self.g.driver, [self.group])
+            except GroupsEdgesNotFoundError:
+                return []
+        return sorted((self._fact(e) for e in self._run(go())), key=lambda f: int(f.id[1:]))
 
     def about(self, supplier_id: str, category: str | None = None, history: bool = False) -> List[Fact]:
         async def go():

@@ -75,6 +75,7 @@ cd web && npm install
 | `negotia/council.py` | מועצת סוכנים: ארבעה אנליסטים, יו"ר ופרקליט השטן קובעים לכל פריט תוכנית אסטרטגיה (פתיחה, קצב ויתור, עדיפות, שימוש בתחרות). בודק בקוד דוחה תוכנית מחוץ לטווחים, ספק לא מאושר או עובדה שאין לה מקור. משמש את הקונים `council` ו-`council_mem`, בסימולציה בלבד ועם תקציב (`--budget`) |
 | `negotia/memory.py` | זיכרון ספקים לפי מודל הנתונים של Graphiti: עובדות עם מקור וזמן תוקף, ועובדה ישנה מסומנת כלא בתוקף במקום להימחק. העובדות נכתבות בקוד מהתוצאות המובנות, בלי מודל שפה. `new_memory()` בוחר מאגר לפי `memory.backend` ב-`config/rules.json` |
 | `negotia/graph_memory.py` | אותו זיכרון בתוך Graphiti, על מסד גרף משובץ (Kuzu): בחינם, בלי שרת ובלי קריאות למודל. כולל חיפוש משולב (מילות מפתח ווקטורים מקומיים). אפשר לשמור את הגרף בין ריצות עם `memory.graphiti_path` |
+| `negotia/graphify_export.py` | ייצוא זיכרון הספקים ל-Graphify: כל עובדה היא צומת עם זמן התוקף שלה, ועובדה ישנה מצביעה על זו שהחליפה אותה. נבנה בקוד, בלי מודל שפה. `python -m negotia.graphify_export` כותב ל-`results/memory_graph/graphify-out/` (מחוץ ל-Git), ובעמוד הזיכרון יש כפתור "פתח ב-Graphify". שאילתות: `graphify explain "Supplier 03 (distributor)" --graph results/memory_graph/graphify-out/graph.json` |
 | `negotia/store.py` | שמירת המשאים והמתנים, המיילים והטיוטות ב-SQLite |
 | `app.py` | ממשק בעברית |
 | `config/rules.json` | כל החוקים, המשקלים וההנחות במקום אחד |
@@ -168,3 +169,11 @@ cd web && npm install
 מחליפים את `data/items_sample.csv` (או מעלים קובץ בממשק) עם העמודות:
 `sku, description, category, manufacturer, quantity, avg_price, price_spread, min_lead_time_days, need_by_days`.
 אם בקובץ יש גם `target_price`, `red_line_price` ו-`target_lead_time_days`, משתמשים בהם במקום לגזור אותם.
+
+## גרף הקוד ב-Graphify
+
+`graphify-out/` מכיל גרף של קוד הפרויקט (מחלקות, פונקציות, קריאות ויבוא), שנבנה בניתוח תחבירי מקומי בלי מודל שפה. `.graphifyignore` משאיר בחוץ נתונים, תוצאות והדוח. לעדכון אחרי שינוי בקוד:
+
+```bash
+GRAPHIFY_BACKEND=none .venv/bin/graphify update .
+```

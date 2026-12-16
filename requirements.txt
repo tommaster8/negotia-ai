@@ -10,4 +10,6 @@ pytest>=8
 # Supplier memory (negotia/graph_memory.py). Pinned: Graphiti's Kuzu backend is deprecated upstream.
 graphiti-core==0.31.2
 kuzu==0.11.3
+# Graphify view of the supplier memory and of the code (negotia/graphify_export.py)
+graphifyy==0.9.130
 httpx>=0.28

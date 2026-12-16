@@ -58,6 +58,12 @@ class SupplierMemory:
     def get(self, fact_id: str) -> Optional[Fact]:
         return next((f for f in self.facts if f.id == fact_id), None)
 
+    def all_facts(self) -> List[Fact]:
+        return list(self.facts)
+
+    def episode(self, episode_id: str) -> Optional[Episode]:
+        return self.episodes.get(episode_id)
+
     def close(self) -> None:
         pass
 
@@ -135,3 +141,20 @@ def new_memory(rules: dict) -> SupplierMemory:
 
         return GraphitiMemory(cfg.get("graphiti_path") or ":memory:")
     return SupplierMemory()
+
+
+def fill_from_simulation(memory: SupplierMemory, rules: dict, seed: int = 0, persona: str | None = None) -> list:
+    """Negotiate every sample item with the competitive buyer (no LLM, no cost) and record
+    the results. Returns the items, in the order of the memory's clock."""
+    from .buyer import CompetitiveBuyer
+    from .data import load_items, load_suppliers
+    from .narrator import TemplateNarrator
+    from .negotiation import negotiate_many
+    from .rules import eligible_suppliers
+
+    items, suppliers = load_items(rules=rules), load_suppliers()
+    for item in items:
+        allowed, _ = eligible_suppliers(item, suppliers, rules)
+        memory.record(item, negotiate_many(item, allowed, CompetitiveBuyer, rules, TemplateNarrator(),
+                                           persona=persona, seed=seed))
+    return items

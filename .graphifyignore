@@ -1,0 +1,15 @@
+# Graphify maps the project's code only (graphify update . , no model calls).
+# Real data, results, the report and generated folders stay out of the graph.
+data/
+results/
+report/
+assets/
+web/node_modules/
+web/.next/
+*.csv
+*.xlsx
+*.db
+.env
+negotia/council 2.py
+negotia/memory 2.py
+tests/test_council 2.py
