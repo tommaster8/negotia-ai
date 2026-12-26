@@ -35,16 +35,23 @@ class TemplateNarrator:
             f"Required delivery within {item.need_by_days} days. Please quote unit price and lead time."
         )
 
+    @staticmethod
+    def packages(alternatives: Optional[List[Offer]]) -> str:
+        """The alternative packages, as one sentence ('' when there are none)."""
+        if not alternatives:
+            return ""
+        return " Alternatively, if it suits you better: " + "; or ".join(str(a) for a in alternatives) + "."
+
     def buyer(self, action: str, offer: Optional[Offer], item: Item, history: List[Turn],
-              cites: Optional[Offer] = None) -> str:
+              cites: Optional[Offer] = None, alternatives: Optional[List[Offer]] = None) -> str:
         if action == "accept":
             return f"Agreed: {offer} for {item.quantity:,} units of {item.sku}. A purchase order will follow after internal approval."
         if action == "walk_away":
             return f"Thank you for your time. We cannot reach terms on {item.sku} at this point."
         if cites:
             return (f"Thank you. We have received a competing quotation of {cites} for {item.sku}. "
-                    f"For {item.quantity:,} units we can offer {offer}. Can you match this?")
-        return f"Thank you. For {item.quantity:,} x {item.sku} we can offer {offer}. Can you confirm?"
+                    f"For {item.quantity:,} units we can offer {offer}.{self.packages(alternatives)} Can you match this?")
+        return f"Thank you. For {item.quantity:,} x {item.sku} we can offer {offer}.{self.packages(alternatives)} Can you confirm?"
 
     def supplier(self, action: str, offer: Optional[Offer], item: Item, persona: str, history: List[Turn]) -> str:
         if action == "accept":
@@ -75,9 +82,12 @@ class ClaudeNarrator(TemplateNarrator):
         except LLMError:
             return fallback
 
-    def buyer(self, action, offer, item, history, cites=None):
-        fallback = super().buyer(action, offer, item, history, cites=cites)
+    def buyer(self, action, offer, item, history, cites=None, alternatives=None):
+        fallback = super().buyer(action, offer, item, history, cites=cites, alternatives=alternatives)
         counter = f"Make this counter-offer: {offer}."
+        if alternatives:
+            counter += (" Then offer these alternative packages, any of which you would also accept: "
+                        + "; ".join(str(a) for a in alternatives) + ".")
         if cites:
             counter += (f" Mention that you have received a competing quotation of {cites} for the same part "
                         "and ask whether they can match it. Do not name the other supplier.")
@@ -136,7 +146,7 @@ class SimNarrator(TemplateNarrator):
         ], item, [])
 
     def buyer(self, action: str, offer: Optional[Offer], item: Item, history: List[Turn],
-              cites: Optional[Offer] = None) -> str:
+              cites: Optional[Offer] = None, alternatives: Optional[List[Offer]] = None) -> str:
         pick = lambda options, salt="": self._pick(options, item, history, salt)  # noqa: E731
         if action == "accept":
             return pick([
@@ -218,9 +228,15 @@ class SimNarrator(TemplateNarrator):
             ], "lead")
         close = pick(["Can you match this?"] if cites else
                      ["Can you confirm?", "Would that work for you?", "Let me know what you think.", "Can you get there?"], "close")
-        return f"{opening} {ask} {delivery} {close}"
+        return f"{opening} {ask} {delivery}{self.packages(alternatives)} {close}"
 
     def supplier(self, action: str, offer: Optional[Offer], item: Item, persona: str, history: List[Turn]) -> str:
+        text = self._supplier(action, offer, item, persona, history)
+        if offer is not None and offer.payment_days is not None:
+            text += f" This is with payment within {offer.payment_days} days."
+        return text
+
+    def _supplier(self, action: str, offer: Optional[Offer], item: Item, persona: str, history: List[Turn]) -> str:
         pick = lambda options, salt="": self._pick(options, item, history, f"{persona}{salt}")  # noqa: E731
         if action == "accept":
             return pick({

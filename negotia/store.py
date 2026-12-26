@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -77,11 +78,55 @@ def offer_from_json(text: Optional[str]) -> Optional[Offer]:
     return Offer(d["unit_price"], d["lead_time_days"])
 
 
+class _Result:
+    """What one statement returned, already read, so no other thread can touch it."""
+
+    def __init__(self, rows: list, lastrowid: Optional[int]):
+        self.lastrowid = lastrowid
+        self._rows = iter(rows)
+
+    def __iter__(self):
+        return self._rows
+
+    def fetchone(self) -> Optional[sqlite3.Row]:
+        return next(self._rows, None)
+
+    def fetchall(self) -> list:
+        return list(self._rows)
+
+
+class _Database:
+    """One SQLite connection shared by the server's threads (API requests, inbox watcher, Telegram).
+
+    Two threads running the same query on one connection share its prepared statement, and one
+    of them can lose its rows. So each statement runs and is read in full under a lock. The lock
+    is held for that statement only: the server's own lock is held while an email goes out, and
+    waiting for it would freeze the screen.
+    """
+
+    def __init__(self, path: str):
+        self._lock = threading.Lock()
+        self._conn = sqlite3.connect(path, check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+
+    def execute(self, sql: str, params: tuple = ()) -> _Result:
+        with self._lock:
+            cur = self._conn.execute(sql, params)
+            return _Result(cur.fetchall(), cur.lastrowid)
+
+    def executescript(self, sql: str) -> None:
+        with self._lock:
+            self._conn.executescript(sql)
+
+    def commit(self) -> None:
+        with self._lock:
+            self._conn.commit()
+
+
 class Store:
     def __init__(self, path: Path | str = DEFAULT_DB):
         self.path = str(path)
-        self.db = sqlite3.connect(self.path, check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
+        self.db = _Database(self.path)
         self.db.executescript(SCHEMA)
 
     # --- settings -------------------------------------------------------------
@@ -161,6 +206,10 @@ class Store:
         return self.db.execute(
             "SELECT * FROM messages WHERE negotiation_id=? AND direction='in' ORDER BY id DESC LIMIT 1",
             (negotiation_id,)).fetchone()
+
+    def has_inbound(self, message_id: str) -> bool:
+        return bool(message_id) and self.db.execute(
+            "SELECT 1 FROM messages WHERE direction='in' AND message_id=? LIMIT 1", (message_id,)).fetchone() is not None
 
     def emailed_before(self, email: str) -> bool:
         row = self.db.execute(

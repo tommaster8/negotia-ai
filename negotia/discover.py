@@ -11,7 +11,7 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-from .llm import FALLBACK_KWARGS, LLMError, MODEL, complete_structured, get_client
+from .llm import LLMError, MODEL, complete_structured, fallback_kwargs, get_client
 from .models import Item
 
 MAX_CONTINUATIONS = 4  # pause_turn resumes for long server-side search turns
@@ -62,14 +62,16 @@ def _search(item: Item, exclude_countries: List[str], max_results: int) -> tuple
         f"Find up to {max_results} suitable suppliers and summarise what you found for each."
     )
     messages = [{"role": "user", "content": prompt}]
-    tools = [{"type": "web_search_20260209", "name": "web_search", "max_uses": 20}]
+    # The dynamic-filtering search tool needs Opus or Sonnet; Haiku uses the basic one.
+    search_type = "web_search_20250305" if "haiku" in MODEL else "web_search_20260209"
+    tools = [{"type": search_type, "name": "web_search", "max_uses": 20}]
     texts: List[str] = []
     urls: List[str] = []
     for _ in range(MAX_CONTINUATIONS + 1):
         try:
             response = get_client().beta.messages.create(
                 model=MODEL, max_tokens=16000, system=SEARCH_SYSTEM, messages=messages, tools=tools,
-                output_config={"effort": "medium"}, **FALLBACK_KWARGS,
+                output_config={"effort": "medium"}, **fallback_kwargs(MODEL),
             )
         except anthropic.RateLimitError as e:
             raise LLMError(f"rate limited: {e}") from e

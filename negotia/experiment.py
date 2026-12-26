@@ -8,6 +8,7 @@ recommended deal meets the target price, the target lead time, and both.
     python -m negotia.experiment --buyers hybrid llm --personas market --narrator claude
     python -m negotia.experiment --buyers hybrid_comp council council_mem --limit 5 --seeds 1 --budget 3
     python -m negotia.experiment --buyers hybrid_comp --autonomy 1 2 3 --approval-delay 0.5 1 2
+    python -m negotia.experiment --buyers hybrid_comp hybrid_model hybrid_pkg hybrid_plus --issues payment
 """
 from __future__ import annotations
 
@@ -68,14 +69,21 @@ class ItemOutcome:
             "deal": rec is not None,
             "supplier": rec.supplier.supplier_id if rec else "",
             "unit_price": o.unit_price if o else None,
+            "payment_days": o.payment_days if o else None,
+            "effective_price": round(it.effective_price(o), 4) if o else None,
             "lead_time_days": o.lead_time_days if o else None,
             "target_price": it.target_price,
             "red_line_price": it.red_line_price,
             "target_lead_time_days": it.target_lead_time_days,
-            "met_price": bool(o and o.unit_price <= it.target_price + 1e-9),
+            "met_price": bool(o and it.effective_price(o) <= it.target_price + 1e-9),
             "met_lead_time": bool(o and o.lead_time_days <= it.target_lead_time_days),
-            "met_both": bool(o and o.unit_price <= it.target_price + 1e-9 and o.lead_time_days <= it.target_lead_time_days),
-            "savings_vs_avg_pct": round((1 - o.unit_price / it.avg_price) * 100, 2) if o else None,
+            "met_both": bool(o and it.effective_price(o) <= it.target_price + 1e-9
+                             and o.lead_time_days <= it.target_lead_time_days),
+            "savings_vs_avg_pct": round((1 - it.effective_price(o) / it.avg_price) * 100, 2) if o else None,
+            "packages_offered": sum(len(t.alternatives) for r in self.results for t in r.transcript),
+            "package_chosen": bool(rec and rec.result.final_offer not in
+                                   [t.offer for t in rec.result.transcript if t.speaker == "buyer"]
+                                   and any(rec.result.final_offer in t.alternatives for t in rec.result.transcript)),
             "rounds_total": sum(r.rounds for r in self.results),
             "guard_interventions": sum(r.guard_interventions for r in self.results),
             "critic_flags": sum(r.critic_flags for r in self.results),
@@ -268,6 +276,8 @@ def main() -> None:
     ap.add_argument("--budget", type=float, default=2.0,
                     help="USD the councils may spend in this run; the run stops early when it is reached")
     ap.add_argument("--workers", type=int, default=1, help="blocks to run side by side")
+    ap.add_argument("--issues", default=None,
+                    help="extra issues approved for every item, e.g. payment (default: from the rules and the data)")
     ap.add_argument("--autonomy", nargs="+", type=int, choices=sorted(LEVELS), default=None,
                     help="score each outcome at these autonomy levels (1 manual, 2 target, 3 red_line)")
     ap.add_argument("--approval-delay", nargs="+", type=float, default=None,
@@ -282,6 +292,8 @@ def main() -> None:
         personas = args.personas.split(",")
 
     rules = load_rules()
+    if args.issues:
+        rules.setdefault("packages", {})["default_issues"] = ["price", "lead_time", *args.issues.split(",")]
     items = load_items(args.items, rules) if args.items else load_items(rules=rules)
     if args.limit:
         items = items[: args.limit]

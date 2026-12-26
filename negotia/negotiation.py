@@ -20,7 +20,14 @@ from .supplier_sim import SupplierAgent
 
 
 def clamp_to_limits(item: Item, offer: Offer) -> Offer:
-    return Offer(min(offer.unit_price, item.red_line_price), min(offer.lead_time_days, item.need_by_days))
+    """The offer moved back inside the red line and the deadline, on standard payment terms
+    unless the item allows paying earlier."""
+    pay = offer.payment_days if "payment" in item.issues and item.min_payment_days is not None else None
+    pay = max(pay, item.min_payment_days) if pay is not None else None
+    price = min(offer.unit_price, item.red_line_price)
+    if pay is not None:  # paying earlier costs the company, so the red line applies to the effective price
+        price = min(price, item.red_line_price / item.effective_price(Offer(1.0, 0, pay)))
+    return Offer(round(price, 4), min(offer.lead_time_days, item.need_by_days), pay)
 
 
 def needs_escalation(item: Item, offer: Offer, zone_share: float) -> bool:
@@ -35,7 +42,7 @@ class Session:
 
     def __init__(self, item: Item, supplier: Supplier, buyer_cls: type[Buyer], rules: dict,
                  narrator: TemplateNarrator, persona: str | None, seed: int,
-                 profile: SupplierProfile | None = None, plan=None):
+                 profile: SupplierProfile | None = None, plan=None, book: ProfileBook | None = None):
         self.item, self.rules, self.narrator = item, rules, narrator
         self.max_rounds = rules.get("max_rounds", 8)
         self.sup = SupplierAgent(supplier, item, persona=persona, seed=seed,
@@ -43,6 +50,7 @@ class Session:
         self.buyer = buyer_cls(item, self.max_rounds, rules.get("urgent_slack_days", 10))
         if self.buyer.learns:
             self.buyer.profile = profile
+            self.buyer.book = book
         if self.buyer.council and plan is not None:
             self.buyer.apply_plan(plan, supplier.supplier_id)
         self.result = NegotiationResult(item.sku, supplier.supplier_id, self.buyer.name, self.sup.persona, False, None, 0)
@@ -64,8 +72,10 @@ class Session:
         item, result, log = self.item, self.result, self.result.transcript
         result.rounds = rnd
         self.buyer.competing = competing
+        self.buyer.alternatives = []
         action, offer, message = self.buyer.respond(self.last_supplier, rnd, log)
         cites = self.buyer.cite if action == "offer" else None
+        alternatives = list(self.buyer.alternatives) if action == "offer" else []
 
         # --- red-line guard -------------------------------------------------
         if action == "accept" and not is_within_limits(item, self.last_supplier):
@@ -79,11 +89,19 @@ class Session:
             log.append(Turn(rnd, "system", "guard", None,
                             "Guard: the buyer's offer exceeded the red line or deadline; clamped to the limit."))
 
-        message = message or self.narrator.buyer(action, offer, item, log, cites=cites)
-        if check_outgoing(message, action, offer, item, log, cites):
+        # Every package goes through the same guard; one outside the limits is dropped.
+        alts = [a for a in alternatives if is_within_limits(item, a) and a != offer]
+        if len(alts) < len(alternatives):
+            result.guard_interventions += 1
+            log.append(Turn(rnd, "system", "guard", None,
+                            "Guard: an alternative package was outside the red line, the deadline or the approved issues; dropped."))
+        alternatives = alts
+
+        message = message or self.narrator.buyer(action, offer, item, log, cites=cites, alternatives=alternatives)
+        if check_outgoing(message, action, offer, item, log, cites, alternatives):
             result.critic_flags += 1
-            message = TemplateNarrator.buyer(self.narrator, action, offer, item, log, cites=cites)
-        log.append(Turn(rnd, "buyer", action, offer, message, cites))
+            message = TemplateNarrator.buyer(self.narrator, action, offer, item, log, cites=cites, alternatives=alternatives)
+        log.append(Turn(rnd, "buyer", action, offer, message, cites, alternatives))
         if action == "accept":
             self._end(True, self.last_supplier, "buyer accepted")
             return
@@ -91,11 +109,11 @@ class Session:
             self._end(False, None, "buyer walked away")
             return
 
-        s_action, s_offer = self.sup.respond(offer, rnd, cites)
+        s_action, s_offer = self.sup.respond(offer, rnd, cites, alternatives)
         log.append(Turn(rnd, "supplier", s_action, s_offer,
                         self.narrator.supplier(s_action, s_offer, item, self.sup.persona, log)))
         if s_action == "accept":
-            self._end(True, offer, "supplier accepted")
+            self._end(True, s_offer, "supplier accepted")  # the package it chose
         elif s_action == "walk_away":
             self._end(False, None, "supplier walked away")
         else:
@@ -139,7 +157,7 @@ def negotiate_many(
     if competition is None:
         competition = buyer_cls.uses_competition
     sessions = [Session(item, s, buyer_cls, rules, narrator, persona, seed,
-                        book.get(s.supplier_id) if book else None, plan) for s in suppliers]
+                        book.get(s.supplier_id) if book else None, plan, book) for s in suppliers]
     for rnd in range(1, rules.get("max_rounds", 8) + 1):
         for s in sessions:
             if s.done:

@@ -54,6 +54,19 @@ def days_until(need_by_date: str, today: date | None = None) -> int:
     return (date.fromisoformat(str(need_by_date)[:10]) - (today or date.today())).days
 
 
+def package_terms(row: dict, rules: dict) -> dict:
+    """The issues the buyer approved for an item (optional columns issues, e.g. "price;lead_time;payment",
+    and min_payment_days), with the company's payment terms from the rules."""
+    pk = rules.get("packages", {})
+    issues = str(row.get("issues", "") or "").strip() if pd.notna(row.get("issues", "")) else ""
+    issues = [i.strip() for i in issues.split(";") if i.strip()] or pk.get("default_issues", ["price", "lead_time"])
+    min_pay = _num(row, "min_payment_days", int, None) or pk.get("min_payment_days")
+    return dict(issues=tuple(dict.fromkeys(["price", "lead_time", *issues])),
+                min_payment_days=min_pay if "payment" in issues else None,
+                standard_payment_days=pk.get("standard_payment_days", 60),
+                cost_of_capital=pk.get("cost_of_capital", 0.08))
+
+
 def load_items(path: Path = DEFAULT_ITEMS, rules: dict | None = None) -> List[Item]:
     rules = rules or load_rules()
     if not Path(path).exists():  # real data files are not in the repo; a fresh clone starts empty
@@ -78,6 +91,7 @@ def load_items(path: Path = DEFAULT_ITEMS, rules: dict | None = None) -> List[It
             target_price=_num(row, "target_price"),
             red_line_price=_num(row, "red_line_price"),
             target_lead_time_days=_num(row, "target_lead_time_days", int),
+            **package_terms(row, rules),
         )
         items.append(build_targets(item, rules))
     return items

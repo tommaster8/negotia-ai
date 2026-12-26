@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 
 @dataclass
@@ -20,6 +20,19 @@ class Item:
     target_price: float = 0.0
     red_line_price: float = 0.0
     target_lead_time_days: int = 0
+    # Issues the buyer approved for this item. Price and lead time always; "payment" lets the
+    # agent offer earlier payment (no sooner than min_payment_days) in exchange for a discount.
+    issues: Tuple[str, ...] = ("price", "lead_time")
+    min_payment_days: Optional[int] = None
+    standard_payment_days: int = 60
+    cost_of_capital: float = 0.08  # yearly; what paying earlier costs the company
+
+    def effective_price(self, offer: "Offer") -> float:
+        """Unit price with the cost of paying earlier than the standard terms added."""
+        if offer.payment_days is None:
+            return offer.unit_price
+        early = max(0, self.standard_payment_days - offer.payment_days)
+        return offer.unit_price * (1 + self.cost_of_capital * early / 365)
 
     @property
     def slack_days(self) -> int:
@@ -50,10 +63,12 @@ class Supplier:
 class Offer:
     unit_price: float
     lead_time_days: int
+    payment_days: Optional[int] = None  # None = the standard payment terms
 
     def __str__(self) -> str:
         decimals = 4 if self.unit_price < 1 else 2  # rivets cost cents
-        return f"${self.unit_price:,.{decimals}f}/unit, {self.lead_time_days} days"
+        text = f"${self.unit_price:,.{decimals}f}/unit, {self.lead_time_days} days"
+        return text + (f", payment within {self.payment_days} days" if self.payment_days is not None else "")
 
 
 @dataclass
@@ -64,6 +79,7 @@ class Turn:
     offer: Optional[Offer]
     message: str
     cites: Optional[Offer] = None  # a competing offer the buyer mentioned in this message
+    alternatives: List[Offer] = field(default_factory=list)  # other packages offered alongside (buyer only)
 
 
 @dataclass

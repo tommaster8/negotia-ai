@@ -6,6 +6,15 @@ HybridBuyer      - offers come from explicit decision functions (Faratin, Sierra
                    (the OG-Narrator idea from Xia et al. 2024).
 LearningBuyer    - CompetitiveBuyer plus a model of the supplier, learned from earlier
                    negotiations with it (learner.py).
+ModelBuyer       - CompetitiveBuyer that estimates the supplier while the negotiation runs:
+                   its concession style from the offers so far, and the round it will stop
+                   talking from every supplier seen before. It makes its final offer just above
+                   the supplier's estimated minimum, in time, and never concedes past it.
+PackageBuyer     - CompetitiveBuyer that sends alternative packages with each counter-offer
+                   (multiple equivalent simultaneous offers): a lower price for the delivery
+                   time the item really needs, or for earlier payment when the buyer approved
+                   that issue. The supplier picks the package it prefers.
+PlusBuyer        - both.
 CouncilBuyer     - CompetitiveBuyer whose parameters come from the council's plan for the item
                    (council.py); CouncilMemBuyer gives that council the supplier memory.
 LLMBuyer         - baseline: the LLM decides the offers itself from the same guidelines.
@@ -15,11 +24,12 @@ AcceptFirstBuyer - status-quo baseline: no negotiation, takes the first valid qu
 """
 from __future__ import annotations
 
-from typing import List, Literal, Optional, Tuple
+import math
+from typing import Dict, List, Literal, Optional, Tuple
 
 from pydantic import BaseModel, Field
 
-from .learner import Obs, SupplierProfile, predict_ask
+from .learner import BETAS, MAX_FIT_ERROR, Obs, ProfileBook, SupplierProfile, fit_curve, predict_ask
 from .llm import LLMError, complete_structured
 from .models import Item, Offer, Turn
 
@@ -27,7 +37,10 @@ Decision = Tuple[str, Optional[Offer], Optional[str]]  # action, offer, message 
 
 
 def is_within_limits(item: Item, offer: Offer) -> bool:
-    return offer.unit_price <= item.red_line_price + 1e-9 and offer.lead_time_days <= item.need_by_days
+    if offer.payment_days is not None and ("payment" not in item.issues or item.min_payment_days is None
+                                           or offer.payment_days < item.min_payment_days):
+        return False  # payment terms the buyer did not approve for this item
+    return item.effective_price(offer) <= item.red_line_price + 1e-9 and offer.lead_time_days <= item.need_by_days
 
 
 class Buyer:
@@ -45,6 +58,7 @@ class Buyer:
         # each respond), and the one the buyer chose to cite in its last message.
         self.competing: Optional[Offer] = None
         self.cite: Optional[Offer] = None
+        self.alternatives: List[Offer] = []  # other packages to send with the next counter-offer
 
     def respond(self, supplier_offer: Offer, rnd: int, history: List[Turn]) -> Decision:
         raise NotImplementedError
@@ -129,7 +143,7 @@ class HybridBuyer(Buyer):
         it = self.item
         if not is_within_limits(it, offer):
             return float("-inf")
-        u_price = (it.red_line_price - offer.unit_price) / (it.red_line_price - self.open_price)
+        u_price = (it.red_line_price - it.effective_price(offer)) / (it.red_line_price - self.open_price)
         u_price = max(0.0, min(1.0, u_price))
         if offer.lead_time_days <= it.target_lead_time_days:
             u_lead = 1.0
@@ -139,7 +153,7 @@ class HybridBuyer(Buyer):
         return self.w_price * u_price + self.w_lead * u_lead
 
     def respond(self, supplier_offer: Offer, rnd: int, history: List[Turn]) -> Decision:
-        self.supplier_prices.append(supplier_offer.unit_price)
+        self.supplier_prices.append(self.item.effective_price(supplier_offer))
         if self.best_supplier_lead is None or supplier_offer.lead_time_days < self.best_supplier_lead:
             self.best_supplier_lead = supplier_offer.lead_time_days
         self.cite = None
@@ -245,6 +259,215 @@ class LearningBuyer(CompetitiveBuyer):
             self.cite = None  # first watch the supplier's own curve, then use the competitor
         self.cited = self.cited or self.cite is not None
         return decision
+
+
+class ModelBuyer(CompetitiveBuyer):
+    """CompetitiveBuyer with an estimate of the supplier built while the negotiation runs.
+
+    The supplier is assumed to concede along a time-dependent curve (learner.py) and to give
+    its final answer in some round P, at its minimum price. Two things are estimated:
+      - the concession style beta, from this supplier's offers so far: every beta in a grid is
+        weighted by how well its curve fits them (Bayesian model averaging);
+      - the last round P, from the walk-aways of every supplier seen so far in this run (more
+        weight to this supplier's own), updated by the fact that it is still talking.
+    The supplier's minimum is then the curve's price in round P. When this round is likely to
+    be the supplier's last, the buyer offers just above the estimated minimum (up to the red
+    line); in earlier rounds it never concedes past it. With too few offers to fit, or a poor
+    fit, it behaves exactly like CompetitiveBuyer. It never reads the simulator's parameters."""
+
+    name = "hybrid_model"
+    learns = True  # receives the supplier profiles (for the walk-away rounds)
+    MIN_OBS = 3  # offers needed before the estimate is used
+    SIGMA = 0.003  # fit error (relative) that counts as one standard deviation
+    FINAL_PROB = 0.35  # make the final offer when the chance this is the last round is at least this
+    QUANTILE = 0.75  # aim at this quantile of the estimated minimum, to allow for estimation error
+    MARGIN = 0.005  # and this much above it
+    OWN_WEIGHT = 3.0  # a walk-away by this supplier counts this many times in the prior
+
+    def __init__(self, item: Item, max_rounds: int, urgent_slack_days: int = 10):
+        super().__init__(item, max_rounds, urgent_slack_days)
+        self.profile: Optional[SupplierProfile] = None
+        self.book: Optional[ProfileBook] = None
+        self.obs: List[Obs] = []
+        self.cited = False
+        self.estimate: Optional[dict] = None  # the latest estimate, for the transcript and the tests
+        self.holding = False
+        self.pool: List[Tuple[float, float]] = []  # (weight, minimum price) behind the last estimate
+
+    def beta_posterior(self) -> List[Tuple[float, object]]:
+        """(weight, fit) per beta, normalised; empty when the offers do not fit any curve."""
+        prior_beta = self.profile.beta if self.profile and self.profile.betas else None
+        out = []
+        for b in BETAS:
+            f = fit_curve(self.obs, b)
+            if f is None or f.spare < 1 or f.error > 3 * MAX_FIT_ERROR:
+                continue
+            w = math.exp(-0.5 * (f.error / self.SIGMA) ** 2)
+            if prior_beta:
+                w *= math.exp(-0.5 * (math.log(b / prior_beta) / 0.3) ** 2)
+            out.append((w, b, f))
+        total = sum(w for w, _, _ in out)
+        return [(w / total, b, f) for w, b, f in out] if total > 0 else []
+
+    def last_round_posterior(self, rnd: int) -> Dict[int, float]:
+        """Probability of each last round P >= rnd; P = max_rounds + 1 means it outlasts us."""
+        beyond = self.max_rounds + 1
+        support = range(2, beyond + 1)
+        counts = {p: 1.0 / len(support) for p in support}  # smoothing: every round possible
+        if self.book:
+            for sid, prof in self.book.profiles.items():
+                w = self.OWN_WEIGHT if self.profile is prof else 1.0
+                for r in prof.walk_rounds:
+                    counts[min(max(r, 2), beyond)] += w
+                if prof.negotiations and not prof.walk_rounds and prof.last_alive >= self.max_rounds:
+                    counts[beyond] += w  # it was still talking at our last round
+        alive = {p: c for p, c in counts.items() if p >= rnd}
+        total = sum(alive.values())
+        return {p: c / total for p, c in alive.items()}
+
+    def minimum_at(self, rnd: int, lead: int) -> Optional[Tuple[float, float, float, float]]:
+        """(chance this round is the supplier's last, its estimated minimum if so, its expected
+        minimum otherwise, the chance it accepts the final offer), or None without a usable estimate."""
+        betas = self.beta_posterior()
+        if len(self.obs) < self.MIN_OBS or not betas:
+            return None
+        last = self.last_round_posterior(rnd)
+        samples = []  # (weight, minimum price) over beta and P
+        now = []
+        # A supplier that outlasts us still ends in our last round: that is our final offer too.
+        final_now = lambda p: min(p, self.max_rounds) == rnd  # noqa: E731
+        for wb, b, f in betas:
+            for p, wp in last.items():
+                ask = f.ask(min(p, self.max_rounds), b, lead)
+                if ask is None or ask <= 0:
+                    return None
+                samples.append((wb * wp, ask))
+                if final_now(p):
+                    now.append((wb * wp, ask))
+        p_final = sum(wp for p, wp in last.items() if final_now(p))
+
+        def quantile(pairs, q):
+            pairs = sorted(pairs, key=lambda x: x[1])
+            total, acc = sum(w for w, _ in pairs), 0.0
+            for w, v in pairs:
+                acc += w
+                if acc >= q * total:
+                    return v
+            return pairs[-1][1]
+
+        final = quantile(now, self.QUANTILE) if now else quantile(samples, self.QUANTILE)
+        expected = sum(w * v for w, v in samples) / sum(w for w, _ in samples)
+        self.pool = now or samples
+        return p_final, final, expected, self.accept_chance(final * (1 + self.MARGIN))
+
+    def accept_chance(self, price: float) -> float:
+        """Estimated chance the supplier accepts this price in its final answer."""
+        total = sum(w for w, _ in self.pool)
+        return sum(w for w, v in self.pool if v <= price + 1e-12) / total if total else 0.0
+
+    def respond(self, supplier_offer: Offer, rnd: int, history: List[Turn]) -> Decision:
+        if not self.cited:
+            self.obs.append((rnd - 1, self.item.effective_price(supplier_offer), supplier_offer.lead_time_days))
+        if rnd >= self.max_rounds:
+            # Our last round: the base rule takes the supplier's offer. Counter at its estimated
+            # minimum instead when the expected gain outweighs the chance of losing the deal.
+            mine = self.offer_at(rnd)
+            c = self.competing
+            if (self.estimate and mine.unit_price < supplier_offer.unit_price
+                    and (c is None or self.utility(c) <= self.utility(supplier_offer) + 1e-9)
+                    and self.accept_chance(self.item.effective_price(mine)) * self.utility(mine)
+                    > self.utility(supplier_offer)):
+                self.supplier_prices.append(self.item.effective_price(supplier_offer))
+                self.cite = None
+                self.my_prices.append(mine.unit_price)
+                return "offer", mine, None
+        decision = super().respond(supplier_offer, rnd, history)
+        if self.cite is not None and len(self.obs) < self.MIN_OBS + 1:
+            self.cite = None  # first watch the supplier's own curve, then use the competitor
+        self.cited = self.cited or self.cite is not None
+        return decision
+
+    def price_ceiling(self, rnd: int) -> float:
+        # With an estimate, the target stays the ceiling: the final offer is decided by the estimate.
+        return self.item.target_price if self.holding else super().price_ceiling(rnd)
+
+    def offer_at(self, rnd: int) -> Offer:
+        it = self.item
+        self.holding = len(self.obs) >= self.MIN_OBS and bool(self.beta_posterior())
+        base = super().offer_at(rnd)
+        est = self.minimum_at(rnd, base.lead_time_days) if self.holding else None
+        self.estimate = None
+        if est is None:
+            self.holding = False
+            return super().offer_at(rnd)
+        p_final, final, expected, accept = est
+        self.estimate = {"round": rnd, "p_final": round(p_final, 3), "minimum": round(final, 4),
+                         "expected_minimum": round(expected, 4), "p_accept": round(accept, 3)}
+        floor = self.my_prices[-1] if self.my_prices else 0.0  # no going back on a concession
+        price = base.unit_price
+        if p_final >= self.FINAL_PROB and final * (1 + self.MARGIN) <= it.red_line_price:
+            price = final * (1 + self.MARGIN)  # likely its last round: offer just above its minimum
+        else:
+            price = min(price, expected * (1 + self.MARGIN))  # no need to concede past its minimum
+        price = min(max(price, floor), it.red_line_price)
+        c = self.competing
+        if c is not None and c.lead_time_days <= base.lead_time_days:
+            price = min(price, max(c.unit_price, floor))
+        return Offer(round(price, 4), base.lead_time_days, base.payment_days)
+
+
+class PackageMixin:
+    """Sends alternative packages with each counter-offer. Every alternative is at least as good
+    for the buyer as the main offer, so whichever the supplier picks, the buyer is no worse off:
+      - the delivery time the item needs (its target) instead of a faster one, for a lower price:
+        faster delivery than needed only costs the supplier, and through it the buyer;
+      - earlier payment, for a discount larger than what paying earlier costs the company
+        (only when the buyer approved payment terms for this item)."""
+
+    PAYMENT_MULTIPLE = 2.0  # ask for this many times the company's cost of paying earlier
+
+    def lead_discount(self, lead: int) -> Optional[float]:
+        """Share of price to ask for taking the target lead time instead of lead, from how the
+        supplier priced faster delivery in its own quotes (half of it, to leave it a gain).
+        None when its quotes do not show that faster delivery costs it more."""
+        it, quotes = self.item, sorted({(o[2], o[1]) for o in getattr(self, "quotes", [])})
+        if len(quotes) >= 2 and quotes[0][0] != quotes[-1][0]:
+            (l1, p1), (l2, p2) = quotes[0], quotes[-1]
+            per_day = (p1 - p2) / (l2 - l1)
+            if per_day > 0:
+                share = 0.5 * per_day * (it.target_lead_time_days - lead) / p1
+                return min(max(share, 0.005), 0.05)
+        return None
+
+    def packages(self, main: Offer) -> List[Offer]:
+        it, out = self.item, []
+        price = main.unit_price
+        disc = self.lead_discount(main.lead_time_days) if main.lead_time_days < it.target_lead_time_days else None
+        if disc is not None:
+            out.append(Offer(round(price * (1 - disc), 4), it.target_lead_time_days))
+        if "payment" in it.issues and it.min_payment_days is not None and main.payment_days is None:
+            early = max(0, it.standard_payment_days - it.min_payment_days) / 365
+            disc = self.PAYMENT_MULTIPLE * it.cost_of_capital * early
+            out += [Offer(round(o.unit_price * (1 - disc), 4), o.lead_time_days, it.min_payment_days)
+                    for o in [main, *out]]
+        return out
+
+    def respond(self, supplier_offer: Offer, rnd: int, history: List[Turn]) -> Decision:
+        if not hasattr(self, "quotes"):
+            self.quotes: List[Obs] = []
+        if supplier_offer.payment_days is None:
+            self.quotes.append((rnd - 1, supplier_offer.unit_price, supplier_offer.lead_time_days))
+        action, offer, message = super().respond(supplier_offer, rnd, history)
+        self.alternatives = self.packages(offer) if action == "offer" else []
+        return action, offer, message
+
+
+class PackageBuyer(PackageMixin, CompetitiveBuyer):
+    name = "hybrid_pkg"
+
+
+class PlusBuyer(PackageMixin, ModelBuyer):
+    name = "hybrid_plus"
 
 
 class CouncilBuyer(CompetitiveBuyer):
@@ -358,5 +581,5 @@ class LLMBuyer(Buyer):
         return "offer", Offer(round(move.unit_price, 4), int(move.lead_time_days)), move.message
 
 
-BUYERS = {b.name: b for b in (HybridBuyer, CompetitiveBuyer, LearningBuyer, CouncilBuyer, CouncilMemBuyer, LLMBuyer,
-                               OGBuyer, AcceptFirstBuyer)}
+BUYERS = {b.name: b for b in (HybridBuyer, CompetitiveBuyer, LearningBuyer, ModelBuyer, PackageBuyer, PlusBuyer,
+                               CouncilBuyer, CouncilMemBuyer, LLMBuyer, OGBuyer, AcceptFirstBuyer)}

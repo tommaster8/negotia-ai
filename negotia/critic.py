@@ -59,13 +59,14 @@ def _strip_item(text: str, item: Item) -> str:
 
 
 def check_outgoing(text: str, action: str, offer: Optional[Offer], item: Item, history: List[Turn],
-                   cites: Optional[Offer] = None) -> List[str]:
+                   cites: Optional[Offer] = None, alternatives: Optional[List[Offer]] = None) -> List[str]:
     """Problems in a buyer message that is about to be sent (empty list = fine)."""
     problems: List[str] = []
     text = _strip_item(text, item)
-    table = [o for o in [offer, cites, *(t.offer for t in history)] if o is not None]
+    table = [o for o in [offer, cites, *(alternatives or []), *(t.offer for t in history),
+                         *(a for t in history for a in t.alternatives)] if o is not None]
     prices = [o.unit_price for o in table]
-    days = {o.lead_time_days for o in table}
+    days = {o.lead_time_days for o in table} | {o.payment_days for o in table if o.payment_days is not None}
     if action == "rfq":
         days.add(item.need_by_days)  # the RFQ states the required delivery date by design
 

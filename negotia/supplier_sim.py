@@ -6,6 +6,7 @@ Each (supplier, item) pair gets private parameters the buyer never sees:
   standard lead   - the delivery time it quotes when nobody pushes
   minimal lead    - the fastest it can physically deliver
   expedite cost   - extra price per day of delivery shortened below the standard lead
+  capital rate    - what earlier payment is worth to it (yearly), so it gives a discount for it
 The persona controls how fast it concedes, how long it keeps talking, and how it
 treats delivery time. This keeps the supplier consistent and stops it from simply
 agreeing to everything, which is what a pure-LLM counterpart tends to do.
@@ -15,7 +16,7 @@ from __future__ import annotations
 import hashlib
 import random
 from dataclasses import dataclass
-from typing import Tuple
+from typing import Sequence, Tuple
 
 from .models import Item, Offer, Supplier
 
@@ -56,8 +57,10 @@ class HiddenParams:
     beta: float
     patience: int
     match_share: float
+    capital_rate: float = 0.0
 
 
+STANDARD_PAYMENT_DAYS = 60
 BEAT_MARGIN = 0.01  # a supplier that wants the deal tries to come in 1% under the competitor
 
 
@@ -91,6 +94,8 @@ class SupplierAgent:
             beta=p["beta"],
             patience=p["patience"],
             match_share=p["match_share"],
+            # Drawn last, so the parameters above stay what they were before payment terms existed.
+            capital_rate=rng.uniform(0.04, 0.24),
         )
         self.competing_price: float | None = None  # lowest competing price the buyer has cited
 
@@ -113,6 +118,20 @@ class SupplierAgent:
             base -= hp.match_share * max(0.0, base - goal)
         return base + self.expedite_cost(lead)
 
+    def payment_value(self, price: float, payment_days: int | None) -> float:
+        """What being paid earlier than the standard terms is worth to the supplier, per unit."""
+        if payment_days is None:
+            return 0.0
+        return price * self.params.capital_rate * max(0, STANDARD_PAYMENT_DAYS - payment_days) / 365
+
+    def asking_for(self, lead: int, payment_days: int | None, rnd: int) -> float:
+        ask = self.asking_price(lead, rnd)
+        return ask - self.payment_value(ask, payment_days)
+
+    def reservation_for(self, lead: int, payment_days: int | None) -> float:
+        res = self.reservation_price(lead)
+        return res - self.payment_value(res, payment_days)
+
     def feasible_lead(self, requested: int) -> int:
         return max(requested, self.params.min_lead)
 
@@ -125,26 +144,36 @@ class SupplierAgent:
             lead = max(lead, hp.standard_lead)
         return Offer(round(self.asking_price(lead, 0), 4), lead)
 
-    def respond(self, offer: Offer, rnd: int, cites: Offer | None = None) -> Tuple[str, Offer | None]:
+    def respond(self, offer: Offer, rnd: int, cites: Offer | None = None,
+                alternatives: Sequence[Offer] = ()) -> Tuple[str, Offer | None]:
         """React to a buyer offer: ('accept', offer) | ('offer', counter) | ('walk_away', None).
-        cites: a competing offer the buyer mentioned."""
+        cites: a competing offer the buyer mentioned. alternatives: other packages the buyer
+        offered alongside; the supplier accepts the one that leaves it the most, or counters
+        on the one closest to acceptable."""
         hp = self.params
         if self.leave_prob and self._leave_rng.random() < self.leave_prob:
             return "walk_away", None
         if cites is not None:
             self.competing_price = min(cites.unit_price, self.competing_price or cites.unit_price)
-        lead = self.feasible_lead(offer.lead_time_days)
-        feasible = lead == offer.lead_time_days
-
-        if feasible and offer.unit_price >= self.asking_price(lead, rnd) - 1e-9:
-            return "accept", offer
-        if rnd >= hp.patience:
-            # Last round: take anything at or above its minimum price, otherwise leave.
-            if feasible and offer.unit_price >= self.reservation_price(lead):
-                return "accept", offer
+        last = rnd >= hp.patience
+        best, best_gap, acceptable = offer, float("-inf"), []
+        for c in (offer, *alternatives):
+            lead = self.feasible_lead(c.lead_time_days)
+            gap = c.unit_price - self.asking_for(lead, c.payment_days, rnd)
+            if lead == c.lead_time_days:
+                floor = self.reservation_for(lead, c.payment_days) if last else self.asking_for(lead, c.payment_days, rnd)
+                if c.unit_price >= floor - 1e-9:
+                    acceptable.append((c.unit_price - floor, c))
+            if gap > best_gap:
+                best, best_gap = c, gap
+        if acceptable:
+            return "accept", max(acceptable, key=lambda x: x[0])[1]
+        if last:
+            # Last round: nothing at or above its minimum price, so it leaves.
             return "walk_away", None
 
-        if self.persona == "slow" and offer.unit_price < self.asking_price(lead, rnd):
+        lead = self.feasible_lead(best.lead_time_days)
+        if self.persona == "slow" and best.unit_price < self.asking_for(lead, best.payment_days, rnd):
             # Slow suppliers push their own schedule instead of paying to expedite.
             lead = max(lead, min(hp.standard_lead, self.item.need_by_days))
-        return "offer", Offer(round(self.asking_price(lead, rnd), 4), lead)
+        return "offer", Offer(round(self.asking_for(lead, best.payment_days, rnd), 4), lead, best.payment_days)

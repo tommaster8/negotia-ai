@@ -20,7 +20,7 @@ from typing import Callable, List, Optional, Tuple
 
 from . import critic
 from .buyer import HybridBuyer, LearningBuyer, is_within_limits
-from .channels import get_channel
+from .channels import Incoming, get_channel
 from .data import ITEMS, LIVE_SUPPLIERS, load_items, load_rules, load_suppliers
 from .extract import SupplierReply, extract_reply
 from .learner import SupplierProfile
@@ -270,9 +270,11 @@ class LiveEngine:
         self._draft(neg, "rfq", None, self.narrator.rfq(item))
         return self.store.negotiation(neg["id"])
 
-    def process_inbox(self) -> int:
+    def process_inbox(self, incoming: Optional[List[Incoming]] = None) -> int:
         count = 0
-        for inc in self.channel.fetch_new():
+        for inc in self.channel.fetch_new() if incoming is None else incoming:
+            if self.store.has_inbound(inc.message_id):  # read before, but the "read" mark did not get through
+                continue
             neg = self.store.find_negotiation_for_reply(inc.in_reply_to, inc.references, inc.subject)
             if neg is None:
                 self.store.add_message(None, "in", inc.subject, inc.body, inc.message_id, inc.in_reply_to)
@@ -387,8 +389,9 @@ class LiveEngine:
         for d in self.store.drafts("queued"):
             self._send(d["id"], approved=False)
 
-    def tick(self) -> int:
-        n = self.process_inbox()
+    def tick(self, incoming: Optional[List[Incoming]] = None) -> int:
+        """One round. The server fetches the mail itself, before it takes its lock, and passes it in."""
+        n = self.process_inbox(incoming)
         self.check_timeouts()
         self.flush_queue()
         return n

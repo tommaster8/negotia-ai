@@ -139,8 +139,8 @@ class Council:
         """spend_limit_usd: stop (BudgetExceeded) once llm.spent_usd() passes this value. It is an
         absolute value so that several councils in one run share one budget."""
         cfg = rules.get("council", {})
-        self.member_model = cfg.get("member_model", "claude-opus-5-5")
-        self.chair_model = cfg.get("chair_model", "claude-opus-5-5")
+        self.member_model = cfg.get("member_model", "claude-haiku-5-5")
+        self.chair_model = cfg.get("chair_model", "claude-haiku-5-5")
         self.member_effort = cfg.get("member_effort", "low")
         self.chair_effort = cfg.get("chair_effort", "medium")
         self.urgent_slack = rules.get("urgent_slack_days", 10)

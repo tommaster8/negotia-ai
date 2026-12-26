@@ -18,3 +18,4 @@ graphify-out/20*/
 graphify-out/cache/
 *.fdb_latexmk
 *.fls
+progress/main.pdf

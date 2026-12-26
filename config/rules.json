@@ -63,14 +63,21 @@
     "backend": "graphiti",
     "graphiti_path": null
   },
+  "_packages_comment": "Package offers. default_issues: what the agent may negotiate on every item (price and lead_time always; add payment to let it offer earlier payment for a discount). An item can override this with an issues column. min_payment_days: the earliest the company agrees to pay. cost_of_capital: the yearly cost to the company of paying earlier. Any offer that touches payment terms waits for the buyer's approval at every autonomy level.",
+  "packages": {
+    "default_issues": ["price", "lead_time"],
+    "standard_payment_days": 60,
+    "min_payment_days": 30,
+    "cost_of_capital": 0.08
+  },
   "_autonomy_comment": "Autonomy experiment (simulation): days each message that waits for the buyer's approval delays the order. Levels: 1 every message waits, 2 counter-offers at or below target go out alone (the live policy), 3 everything within the red line goes out alone and only walking away waits.",
   "autonomy": {
     "approval_delay_days": 1.0
   },
   "_council_comment": "Strategy council (simulation only: buyers council and council_mem). Each item costs 7 model calls: 4 analysts, a draft, a devil's advocate and the final plan. Prices per million tokens: claude-opus-5-5 $4/$20, claude-sonnet-5-5 $2/$10, claude-haiku-5-5 $0.10/$0.50.",
   "council": {
-    "member_model": "claude-opus-5-5",
-    "chair_model": "claude-opus-5-5",
+    "member_model": "claude-haiku-5-5",
+    "chair_model": "claude-haiku-5-5",
     "member_effort": "low",
     "chair_effort": "medium"
   }

@@ -200,3 +200,14 @@ def test_competing_offer_is_cited_and_first_citation_needs_approval(make_engine)
     assert d["reason"] == "פעם ראשונה שמציינים לספק הצעה מתחרה"
     assert "competing quotation of $0.0800/unit, 30 days" in d["body"]
     assert "S01" not in d["body"] and "Supplier 01" not in d["body"]
+
+
+def test_same_email_is_processed_once(tmp_path):
+    from negotia.channels import Incoming
+    store = Store(tmp_path / "t.db")
+    e = LiveEngine.__new__(LiveEngine)
+    e.store = store
+    mail = Incoming("<a@x>", "", "", "s@x.example", "Hello", "Hi")
+    e.process_inbox([mail])
+    e.process_inbox([mail])
+    assert store.db.execute("SELECT count(*) AS c FROM messages").fetchone()["c"] == 1

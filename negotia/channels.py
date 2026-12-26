@@ -11,6 +11,7 @@ import imaplib
 import os
 import re
 import smtplib
+import threading
 from dataclasses import dataclass, field
 from email.message import EmailMessage
 from email.policy import default as default_policy
@@ -18,6 +19,10 @@ from email.utils import make_msgid, parseaddr
 from typing import List, Optional
 
 from . import llm  # noqa: F401  (loads .env)
+
+
+# Without a limit, a connection that died while the computer slept is waited on forever.
+NETWORK_TIMEOUT = 30  # seconds
 
 
 @dataclass
@@ -48,6 +53,13 @@ def strip_quoted(body: str) -> str:
     return "\n".join(kept).strip()
 
 
+def _content(part) -> str:
+    try:
+        return part.get_content()
+    except (LookupError, UnicodeError):  # unknown charset: one odd email must not block the inbox
+        return (part.get_payload(decode=True) or b"").decode("utf-8", "replace")
+
+
 def email_configured() -> bool:
     return bool(os.environ.get("NEGOTIA_EMAIL") and os.environ.get("NEGOTIA_EMAIL_PASSWORD"))
 
@@ -58,6 +70,7 @@ class EmailChannel:
         self.password = os.environ["NEGOTIA_EMAIL_PASSWORD"]
         self.smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com")
         self.imap_host = os.environ.get("IMAP_HOST", "imap.gmail.com")
+        self._fetching = threading.Lock()  # two checks at once would both read the same new email
 
     def send(self, to: str, subject: str, body: str, in_reply_to: str = "", references: str = "") -> str:
         msg = EmailMessage()
@@ -69,23 +82,33 @@ class EmailChannel:
             msg["In-Reply-To"] = in_reply_to
             msg["References"] = (references + " " + in_reply_to).strip()
         msg.set_content(body)
-        with smtplib.SMTP_SSL(self.smtp_host, 465) as smtp:
+        with smtplib.SMTP_SSL(self.smtp_host, 465, timeout=NETWORK_TIMEOUT) as smtp:
             smtp.login(self.address, self.password)
             smtp.send_message(msg)
         return msg["Message-ID"]
 
     def fetch_new(self) -> List[Incoming]:
-        """Unread messages in the inbox. Fetching marks them as read."""
-        out = []
-        with imaplib.IMAP4_SSL(self.imap_host) as imap:
+        """Unread messages in the inbox. Each one is marked as read once it is in hand, so if the
+        connection drops halfway, what was read is still returned and the rest waits as unread."""
+        out: List[Incoming] = []
+        with self._fetching:
+            try:
+                self._read_unseen(out)
+            except (OSError, imaplib.IMAP4.error):
+                if not out:
+                    raise
+        return out
+
+    def _read_unseen(self, out: List[Incoming]) -> None:
+        with imaplib.IMAP4_SSL(self.imap_host, timeout=NETWORK_TIMEOUT) as imap:
             imap.login(self.address, self.password)
             imap.select("INBOX")
             _, data = imap.search(None, "UNSEEN")
             for num in data[0].split():
-                _, parts = imap.fetch(num, "(RFC822)")
+                _, parts = imap.fetch(num, "(BODY.PEEK[])")
                 msg = email.message_from_bytes(parts[0][1], policy=default_policy)
                 part = msg.get_body(preferencelist=("plain", "html"))
-                text = part.get_content() if part else ""
+                text = _content(part) if part else ""
                 if part is not None and part.get_content_type() == "text/html":
                     text = re.sub(r"<[^>]+>", " ", text)
                 out.append(Incoming(
@@ -96,7 +119,7 @@ class EmailChannel:
                     subject=msg.get("Subject", ""),
                     body=strip_quoted(text),
                 ))
-        return out
+                imap.store(num, "+FLAGS", "\\Seen")
 
 
 @dataclass

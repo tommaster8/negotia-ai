@@ -16,7 +16,7 @@ from .data import ROOT
 
 load_dotenv(ROOT / ".env")
 
-MODEL = os.environ.get("NEGOTIA_MODEL", "claude-opus-5-5")
+MODEL = os.environ.get("NEGOTIA_MODEL", "claude-haiku-5-5")
 # Server-side refusal fallback: if the model declines, the API re-runs the request on a
 # recommended fallback model inside the same call.
 FALLBACK_KWARGS = dict(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
@@ -32,7 +32,7 @@ _usage_lock = threading.Lock()
 USAGE: dict = {}  # model -> {"calls", "input_tokens", "output_tokens"}
 
 
-def _fallback_kwargs(model: str) -> dict:
+def fallback_kwargs(model: str) -> dict:
     # Haiku has no server-side refusal fallback.
     return {} if "haiku" in model else FALLBACK_KWARGS
 
@@ -74,6 +74,10 @@ class LLMError(RuntimeError):
     pass
 
 
+# The server holds its lock during these calls, so a dead connection must give up quickly.
+CALL_TIMEOUT = 90  # seconds
+
+
 def complete_text(system: str, prompt: str, effort: str = "low", max_tokens: int = 2000) -> str:
     """One short text completion. Raises LLMError on API failure or refusal."""
     import anthropic
@@ -82,10 +86,11 @@ def complete_text(system: str, prompt: str, effort: str = "low", max_tokens: int
         response = get_client().beta.messages.create(
             model=MODEL,
             max_tokens=max_tokens,
+            timeout=CALL_TIMEOUT,
             system=system,
             messages=[{"role": "user", "content": prompt}],
             output_config={"effort": effort},
-            **FALLBACK_KWARGS,
+            **fallback_kwargs(MODEL),
         )
     except anthropic.RateLimitError as e:
         raise LLMError(f"rate limited: {e}") from e
@@ -108,11 +113,12 @@ def complete_structured(system: str, prompt: str, schema, effort: str = "medium"
         response = get_client().beta.messages.parse(
             model=model,
             max_tokens=max_tokens,
+            timeout=CALL_TIMEOUT,
             system=system,
             messages=[{"role": "user", "content": prompt}],
             output_format=schema,
             output_config={"effort": effort},
-            **_fallback_kwargs(model),
+            **fallback_kwargs(model),
         )
     except anthropic.RateLimitError as e:
         raise LLMError(f"rate limited: {e}") from e

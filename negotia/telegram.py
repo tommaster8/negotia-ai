@@ -183,7 +183,7 @@ class TelegramBot:
             if e.channel is None:
                 self.client.send(chat, "תיבת המייל לא מוגדרת")
             else:
-                n = self._locked(e.tick)
+                n = self._locked(e.tick, e.channel.fetch_new())  # the mail is read outside the lock
                 self.client.send(chat, f"עובדו {n} תשובות חדשות" if n else "אין מיילים חדשים")
         else:
             self.client.send(chat, "לא הבנתי. /help לרשימת הפקודות")

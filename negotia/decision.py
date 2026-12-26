@@ -41,7 +41,7 @@ def rank_deals(
             continue
         s = suppliers[r.supplier_id]
         values = {
-            "price": r.final_offer.unit_price,
+            "price": item.effective_price(r.final_offer),  # with the cost of paying earlier
             "lead_time": float(r.final_offer.lead_time_days),
             "quality": s.quality,
             "country_risk": risk.get(s.country, default_risk),

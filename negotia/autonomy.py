@@ -11,6 +11,9 @@ deadline counts as a failure.
   3 red_line   the RFQ, every offer within the red line and accepting a deal go out alone.
                Only walking away waits.
 
+At every level, a message that touches payment terms (in the offer, an alternative package or
+the deal accepted) waits: payment is an issue the buyer approves case by case.
+
 A binding decision is accepting a deal or walking away. One that went out without approval
 is counted as unreviewed: that is the risk side of the trade-off.
 """
@@ -30,10 +33,13 @@ def needs_approval(turn: Turn, item: Item, level: int) -> bool:
         raise ValueError(f"unknown autonomy level {level}; choose from {sorted(LEVELS)}")
     if turn.speaker != "buyer":
         return False
+    if any(o.payment_days is not None for o in [turn.offer, *turn.alternatives] if o is not None):
+        return True
     if level == 1:
         return True
     if level == 2:
-        return not (turn.action == "offer" and turn.offer.unit_price <= item.target_price + 1e-9)
+        return not (turn.action == "offer" and turn.offer.unit_price <= item.target_price + 1e-9
+                    and all(a.unit_price <= item.target_price + 1e-9 for a in turn.alternatives))
     return turn.action == "walk_away"
 
 

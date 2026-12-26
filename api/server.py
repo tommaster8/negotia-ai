@@ -21,6 +21,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from negotia import item_admin, supplier_admin
+from negotia.autonomy import LEVELS
 from negotia.buyer import BUYERS
 from negotia.channels import EmailChannel, email_configured
 from negotia.data import DEFAULT_RULES, ITEMS, ROOT, load_items, load_rules, load_suppliers
@@ -88,8 +89,9 @@ def watch_loop() -> None:
         interval = engine.policy_cfg.get("watch_interval_minutes", 5) * 60
         if engine.channel is not None:
             try:
+                incoming = engine.channel.fetch_new()  # outside the lock: a slow mailbox must not freeze the screens
                 with lock:
-                    watcher["processed"] += engine.tick()
+                    watcher["processed"] += engine.tick(incoming)
                 watcher["last_error"] = None
             except Exception as e:  # network hiccups must not kill the watcher
                 watcher["last_error"] = str(e)
@@ -323,8 +325,9 @@ def reject(did: int):
 @app.post("/api/inbox/check")
 def check_inbox():
     require_email()
+    incoming = engine.channel.fetch_new()  # outside the lock, as in watch_loop
     with lock:
-        n = engine.tick()
+        n = engine.tick(incoming)
     watcher["last_check"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     return {"processed": n}
 
@@ -508,6 +511,8 @@ class ResearchBody(BaseModel):
     buyers: List[str] = ["hybrid", "accept_first"]
     personas: List[str] = list(PERSONAS)
     seeds: int = 3
+    approval_delay: float = 1.0  # days each approval adds, for the autonomy table
+    issues: List[str] = []  # extra issues approved for every item, e.g. ["payment"]
 
 
 @app.post("/api/research/run")
@@ -517,8 +522,13 @@ def research(body: ResearchBody):
     if any(BUYERS[b].council for b in body.buyers if b in BUYERS):
         raise HTTPException(400, "סוכן המועצה רץ כרגע רק משורת הפקודה, עם תקציב (--budget)")
     personas = [None if p == "market" else p for p in body.personas]
-    rows, outcomes = run_experiment(body.buyers, personas, body.seeds, SimNarrator())
+    rules = load_rules()
+    rules.setdefault("packages", {})["default_issues"] = ["price", "lead_time", *body.issues]
+    rows, outcomes = run_experiment(body.buyers, personas, body.seeds, SimNarrator(),
+                                    items=load_items(rules=rules), rules=rules)
     research_run["outcomes"] = outcomes  # kept in memory for the conversation viewer
+    # The same negotiations scored at each autonomy level (the decisions do not depend on it).
+    autonomy = pd.DataFrame([o.autonomy_row(lv, body.approval_delay) for o in outcomes for lv in LEVELS])
 
     def records(df: pd.DataFrame) -> list:
         return df.astype(object).where(pd.notna(df), None).to_dict(orient="records")  # NaN is not valid JSON
@@ -526,6 +536,7 @@ def research(body: ResearchBody):
     return {
         "by_buyer": records(summarize(rows, ["buyer"])),
         "by_buyer_persona": records(summarize(rows, ["buyer", "persona"])),
+        "autonomy": records(summarize(autonomy, ["buyer"])) if len(autonomy) else [],
         "runs": len(rows),
         "scenarios": [{"index": i, "buyer": o.buyer, "persona": o.persona, "seed": o.seed, "sku": o.item.sku,
                        "description": o.item.description, "suppliers": len(o.results),
@@ -559,7 +570,8 @@ def research_scenario(index: int):
             "final_offer": vars(r.final_offer) if r.final_offer else None,
             "score": scores.get(r.supplier_id), "recommended": r.supplier_id == top,
             "turns": [{"round": t.round, "speaker": t.speaker, "action": t.action, "message": t.message,
-                       "offer": vars(t.offer) if t.offer else None, "cites": vars(t.cites) if t.cites else None}
+                       "offer": vars(t.offer) if t.offer else None, "cites": vars(t.cites) if t.cites else None,
+                       "alternatives": [vars(a) for a in t.alternatives]}
                       for t in r.transcript],
         } for r in o.results],
     }
