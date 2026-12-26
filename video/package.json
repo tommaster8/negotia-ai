@@ -1,0 +1,27 @@
+{
+  "name": "pitch",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@react-three/fiber": "^9.8.2",
+    "@remotion/cli": "^4.0.551",
+    "@remotion/three": "^4.0.551",
+    "@types/react": "^19.3.4",
+    "@types/three": "^0.188.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "remotion": "^4.0.551",
+    "three": "^0.188.0",
+    "typescript": "^7.1.2"
+  }
+}
