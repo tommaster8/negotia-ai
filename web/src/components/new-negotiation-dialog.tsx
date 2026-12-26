@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { tr } from "@/lib/i18n";
 import { api, useApi, type ItemRow } from "@/lib/api";
 import { money } from "@/lib/format";
 
@@ -54,7 +55,7 @@ export function NewNegotiationDialog({ defaultSku, onStarted }: { defaultSku?: s
       const ok = res.filter((r) => r.ok);
       res.filter((r) => !r.ok).forEach((r) => toast.error(`${r.supplier_id}: ${r.error}`));
       if (ok.length) {
-        toast.success(`נפתחו ${ok.length} משאים ומתנים. בקשות הצעת המחיר ממתינות לאישור שלכם.`);
+        toast.success(tr("נפתחו {length} משאים ומתנים. בקשות הצעת המחיר ממתינות לאישור שלכם.", { length: ok.length }));
         setOpen(false);
         onStarted?.();
         window.dispatchEvent(new Event("negotia:refresh"));
@@ -71,26 +72,26 @@ export function NewNegotiationDialog({ defaultSku, onStarted }: { defaultSku?: s
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={<Button />}>
         <Plus className="size-4" />
-        משא ומתן חדש
+        {tr("משא ומתן חדש")}
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>משא ומתן חדש</DialogTitle>
+          <DialogTitle>{tr("משא ומתן חדש")}</DialogTitle>
           <DialogDescription>
-            בוחרים פריט וספקים. הסוכן מכין בקשת הצעת מחיר לכל ספק, ומייל ראשון לספק תמיד ממתין לאישור שלכם.
+            {tr("בוחרים פריט וספקים. הסוכן מכין בקשת הצעת מחיר לכל ספק, ומייל ראשון לספק תמיד ממתין לאישור שלכם.")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-5">
           <div className="space-y-2">
-            <Label>פריט</Label>
+            <Label>{tr("פריט")}</Label>
             <Select
               items={(items ?? []).map((i) => ({ value: i.sku, label: `${i.sku} · ${i.description}` }))}
               value={sku}
               onValueChange={(v) => chooseItem(v as string)}
             >
               <SelectTrigger className="w-full">
-                <SelectValue placeholder={items?.length === 0 ? "אין פריטים. הוסיפו בעמוד פריטים" : "בחרו פריט"} />
+                <SelectValue placeholder={items?.length === 0 ? tr("אין פריטים. הוסיפו בעמוד פריטים") : tr("בחרו פריט")} />
               </SelectTrigger>
               <SelectContent>
                 {(items ?? []).map((i) => (
@@ -103,16 +104,16 @@ export function NewNegotiationDialog({ defaultSku, onStarted }: { defaultSku?: s
             {item && (
               <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/60 p-3 text-xs">
                 <div>
-                  <div className="text-muted-foreground">כמות</div>
+                  <div className="text-muted-foreground">{tr("כמות")}</div>
                   <div className="font-mono">{item.quantity.toLocaleString()}</div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">מחיר מטרה</div>
+                  <div className="text-muted-foreground">{tr("מחיר מטרה")}</div>
                   <div className="font-mono">{money(item.target_price)}</div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">נשארו עד תאריך הגג</div>
-                  <div className="font-mono">{item.days_left} ימים</div>
+                  <div className="text-muted-foreground">{tr("נשארו עד תאריך הגג")}</div>
+                  <div className="font-mono">{item.days_left} {tr("ימים")}</div>
                 </div>
               </div>
             )}
@@ -120,11 +121,11 @@ export function NewNegotiationDialog({ defaultSku, onStarted }: { defaultSku?: s
 
           {sku && (
             <div className="space-y-2">
-              <Label>ספקים</Label>
+              <Label>{tr("ספקים")}</Label>
               <div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border p-1">
-                {eligible === null && <div className="p-3 text-sm text-muted-foreground">טוען...</div>}
+                {eligible === null && <div className="p-3 text-sm text-muted-foreground">{tr("טוען...")}</div>}
                 {eligible?.length === 0 && (
-                  <div className="p-3 text-sm text-muted-foreground">אין ספקים במערכת. הוסיפו בעמוד ספקים.</div>
+                  <div className="p-3 text-sm text-muted-foreground">{tr("אין ספקים במערכת. הוסיפו בעמוד ספקים.")}</div>
                 )}
                 {eligible?.map((s) => {
                   const blocked = s.reasons.length > 0;
@@ -162,7 +163,7 @@ export function NewNegotiationDialog({ defaultSku, onStarted }: { defaultSku?: s
         <DialogFooter>
           <Button onClick={start} disabled={!sku || picked.length === 0 || busy}>
             <Send className="size-4" />
-            הכן בקשות הצעת מחיר ({picked.length})
+            {tr("הכן בקשות הצעת מחיר (")}{picked.length})
           </Button>
         </DialogFooter>
       </DialogContent>

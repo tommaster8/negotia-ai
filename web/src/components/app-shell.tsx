@@ -20,9 +20,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { api, useApi, type Status } from "@/lib/api";
 import { relTime } from "@/lib/format";
+import { LanguageSwitch } from "@/components/language";
 import { Switch } from "@/components/ui/switch";
 
 const NAV = [
@@ -56,7 +58,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setChecking(true);
     try {
       const r = await api<{ processed: number }>("/inbox/check", { method: "POST" });
-      toast.success(r.processed ? `עובדו ${r.processed} תשובות חדשות` : "אין מיילים חדשים");
+      toast.success(r.processed ? tr("עובדו {processed} תשובות חדשות", { processed: r.processed }) : tr("אין מיילים חדשים"));
       reloadCounts();
       reloadStatus();
       window.dispatchEvent(new Event("negotia:refresh"));
@@ -70,7 +72,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   async function togglePause(paused: boolean) {
     try {
       await api("/pause", { method: "POST", json: { paused } });
-      toast(paused ? "השליחה האוטומטית מושהית" : "השליחה האוטומטית חודשה");
+      toast(paused ? tr("השליחה האוטומטית מושהית") : tr("השליחה האוטומטית חודשה"));
       reloadStatus();
     } catch (e) {
       toast.error((e as Error).message);
@@ -92,12 +94,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       >
         <n.icon className="size-4" />
-        <span className="flex-1">{n.label}</span>
+        <span className="flex-1">{tr(n.label)}</span>
         {count > 0 && (
           <span
             className={cn(
               "min-w-5 rounded-full px-1.5 text-center text-xs font-semibold tabular-nums",
-              n.badge === "pending" ? "bg-sidebar-primary text-sidebar-primary-foreground" : "bg-warning text-black/80",
+              n.badge === "pending" ? "bg-peach text-sidebar-primary-foreground" : "bg-warning text-black/80",
             )}
           >
             {count}
@@ -116,8 +118,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div>
             <div className="text-sm font-semibold leading-tight">Negotia</div>
-            <div className="text-xs text-sidebar-foreground/60">רכש פריטי מדף</div>
+            <div className="text-xs text-sidebar-foreground/60">{tr("רכש פריטי מדף")}</div>
           </div>
+          <LanguageSwitch />
         </div>
 
         <nav className="flex flex-1 flex-col gap-0.5 px-3">
@@ -134,17 +137,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {status.email}
               </span>
             ) : (
-              <span className="text-warning">תיבת המייל לא מחוברת</span>
+              <span className="text-warning">{tr("תיבת המייל לא מחוברת")}</span>
             )}
           </div>
           <div className="flex items-center justify-between text-sidebar-foreground/70">
-            <span>בדיקה אחרונה: {relTime(status?.watcher.last_check)}</span>
+            <span>{tr("בדיקה אחרונה:")} {relTime(status?.watcher.last_check)}</span>
             <span className="tabular-nums">
-              {status?.sent_today ?? 0}/{status?.daily_cap ?? 0} היום
+              {status?.sent_today ?? 0}/{status?.daily_cap ?? 0} {tr("היום")}
             </span>
           </div>
           {status?.watcher.last_error && (
-            <div className="rounded-md bg-destructive/20 p-1.5 text-destructive-foreground">{status.watcher.last_error}</div>
+            <div className="rounded-md bg-destructive/20 p-1.5 text-destructive-foreground">{tr(status.watcher.last_error)}</div>
           )}
           <button
             onClick={checkInbox}
@@ -152,12 +155,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary px-3 py-1.5 font-medium text-sidebar-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             <RefreshCw className={cn("size-3.5", checking && "animate-spin")} />
-            בדוק תיבת דואר
+            {tr("בדוק תיבת דואר")}
           </button>
           <label className="flex cursor-pointer items-center justify-between">
             <span className="flex items-center gap-1.5">
               <PauseCircle className="size-3.5" />
-              השהיית שליחה אוטומטית
+              {tr("השהיית שליחה אוטומטית")}
             </span>
             <Switch checked={!!status?.paused} onCheckedChange={(v) => togglePause(v)} size="sm" />
           </label>

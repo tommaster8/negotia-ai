@@ -14,6 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { tr } from "@/lib/i18n";
 import { ApiError, api, upload } from "@/lib/api";
 
 type Preview = {
@@ -60,7 +61,7 @@ export function ImportDialog({
     setBusy(true);
     try {
       await api(saveEndpoint, { method: "PUT", json: { rows: preview.rows } });
-      toast.success(`נשמר: ${preview.added} חדשים, ${preview.updated} עודכנו`);
+      toast.success(tr("נשמר: {added} חדשים, {updated} עודכנו", { added: preview.added, updated: preview.updated }));
       setOpen(false);
       setPreview(null);
       onSaved();
@@ -82,20 +83,20 @@ export function ImportDialog({
     >
       <DialogTrigger render={<Button variant="outline" />}>
         <FileUp className="size-4" />
-        ייבוא מקובץ
+        {tr("ייבוא מקובץ")}
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            קובץ CSV או Excel. שורה עם מזהה שכבר קיים מעדכנת רק את העמודות שמולאו, ושורה חדשה נוספת לרשימה.
+            {tr("קובץ CSV או Excel. שורה עם מזהה שכבר קיים מעדכנת רק את העמודות שמולאו, ושורה חדשה נוספת לרשימה.")}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed p-6 text-center transition-colors hover:border-primary/50 hover:bg-accent/30">
             <FileUp className="size-6 text-muted-foreground" />
-            <span className="text-sm font-medium">{busy ? "קורא את הקובץ..." : "בחרו קובץ"}</span>
+            <span className="text-sm font-medium">{busy ? tr("קורא את הקובץ...") : tr("בחרו קובץ")}</span>
             <span className="text-xs text-muted-foreground" dir="ltr">
               {columnsHint}
             </span>
@@ -106,18 +107,18 @@ export function ImportDialog({
             <div className="space-y-2 text-sm">
               <div className="flex gap-4">
                 <span>
-                  <b className="tabular-nums">{preview.added}</b> חדשים
+                  <b className="tabular-nums">{preview.added}</b> {tr("חדשים")}
                 </span>
                 <span>
-                  <b className="tabular-nums">{preview.updated}</b> יעודכנו
+                  <b className="tabular-nums">{preview.updated}</b> {tr("יעודכנו")}
                 </span>
                 <span className="text-muted-foreground">
-                  סה״כ ברשימה אחרי השמירה: <b className="tabular-nums">{preview.rows.length}</b>
+                  {tr("סה״כ ברשימה אחרי השמירה:")} <b className="tabular-nums">{preview.rows.length}</b>
                 </span>
               </div>
               {!!preview.unknown_columns?.length && (
                 <div className="rounded-lg bg-muted p-2 text-xs">
-                  עמודות שלא זוהו ולא ייובאו: <span dir="ltr">{preview.unknown_columns.join(", ")}</span>
+                  {tr("עמודות שלא זוהו ולא ייובאו:")} <span dir="ltr">{preview.unknown_columns.join(", ")}</span>
                 </div>
               )}
               {preview.errors.map((e) => (
@@ -138,7 +139,7 @@ export function ImportDialog({
 
         <DialogFooter>
           <Button onClick={save} disabled={!preview || preview.errors.length > 0 || busy}>
-            שמירה
+            {tr("שמירה")}
           </Button>
         </DialogFooter>
       </DialogContent>

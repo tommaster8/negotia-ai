@@ -24,6 +24,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { tr } from "@/lib/i18n";
 import { api, useApi, type Negotiation } from "@/lib/api";
 import { ACTION_LABEL, CATEGORY_LABEL, dateTime, money, offerText } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -51,7 +52,7 @@ function AttentionForm({ n, onDone }: { n: Negotiation; onDone: () => void }) {
         method: "POST",
         json: { unit_price: Number(price), lead_time_days: Number(lead) },
       });
-      toast.success("הסוכן חישב תגובה. בדקו בעמוד האישורים אם היא ממתינה לכם.");
+      toast.success(tr("הסוכן חישב תגובה. בדקו בעמוד האישורים אם היא ממתינה לכם."));
       onDone();
       window.dispatchEvent(new Event("negotia:refresh"));
     } catch (e) {
@@ -66,40 +67,40 @@ function AttentionForm({ n, onDone }: { n: Negotiation; onDone: () => void }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <AlertTriangle className="size-4 text-warning" />
-          הסוכן עצר וממתין להחלטה שלכם
+          {tr("הסוכן עצר וממתין להחלטה שלכם")}
         </CardTitle>
-        <CardDescription>{n.note}</CardDescription>
+        <CardDescription>{tr(n.note)}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {ex && (
           <div className="rounded-lg bg-card p-3 text-xs">
-            <div className="mb-1 font-medium">מה הסוכן הבין מהמייל</div>
+            <div className="mb-1 font-medium">{tr("מה הסוכן הבין מהמייל")}</div>
             <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-muted-foreground">
-              <span>סוג: {ACTION_LABEL[String(ex.action)] ?? String(ex.action)}</span>
-              <span>ביטחון: {String(ex.confidence)}</span>
+              <span>{tr("סוג:")} {ACTION_LABEL[String(ex.action)] ?? String(ex.action)}</span>
+              <span>{tr("ביטחון:")} {String(ex.confidence)}</span>
               {ex.unit_price != null && (
                 <span>
-                  מחיר: {String(ex.unit_price)} {String(ex.currency ?? "")}
+                  {tr("מחיר:")} {String(ex.unit_price)} {String(ex.currency ?? "")}
                 </span>
               )}
-              {ex.lead_time_days != null && <span>אספקה: {String(ex.lead_time_days)} ימים</span>}
+              {ex.lead_time_days != null && <span>{tr("אספקה:")} {String(ex.lead_time_days)} {tr("ימים")}</span>}
             </div>
-            {ex.question ? <div className="mt-2">שאלת הספק: {String(ex.question)}</div> : null}
+            {ex.question ? <div className="mt-2">{tr("שאלת הספק:")} {String(ex.question)}</div> : null}
           </div>
         )}
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <Label>מחיר ליחידה (USD)</Label>
+            <Label>{tr("מחיר ליחידה (USD)")}</Label>
             <Input dir="ltr" type="number" step="0.0001" value={price} onChange={(e) => setPrice(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label>זמן אספקה (ימים)</Label>
+            <Label>{tr("זמן אספקה (ימים)")}</Label>
             <Input dir="ltr" type="number" value={lead} onChange={(e) => setLead(e.target.value)} />
           </div>
         </div>
         <Button onClick={go} disabled={busy || !Number(price) || !Number(lead)} className="w-full">
           <Play className="size-4" />
-          המשך משא ומתן עם ההצעה הזו
+          {tr("המשך משא ומתן עם ההצעה הזו")}
         </Button>
       </CardContent>
     </Card>
@@ -118,7 +119,7 @@ export default function NegotiationPage({ params }: { params: Promise<{ id: stri
   async function closeIt() {
     try {
       await api(`/negotiations/${id}/close`, { method: "POST" });
-      toast("המשא ומתן נסגר");
+      toast(tr("המשא ומתן נסגר"));
       reload();
       window.dispatchEvent(new Event("negotia:refresh"));
     } catch (e) {
@@ -142,34 +143,34 @@ export default function NegotiationPage({ params }: { params: Promise<{ id: stri
     <>
       <PageHeader
         title={`${n.tag} · ${n.supplier_name}`}
-        description={item ? `${item.sku} · ${item.description} · ${item.quantity.toLocaleString()} יחידות` : n.sku}
+        description={item ? tr("{sku} · {description} · {v2} יחידות", { sku: item.sku, description: item.description, v2: item.quantity.toLocaleString() }) : n.sku}
         actions={
           <>
             <Link href="/negotiations" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-              <ArrowRight className="size-4" />
-              כל המשאים והמתנים
+              <ArrowRight className="size-4 ltr:rotate-180" />
+              {tr("כל המשאים והמתנים")}
             </Link>
             <StatusBadge status={n.status} className="text-sm" />
             <Button variant="outline" size="sm" render={<Link href={`/negotiations/${n.id}/report`} />} nativeButton={false}>
               <FileText className="size-4" />
-              ייצוא פרוטוקול
+              {tr("ייצוא פרוטוקול")}
             </Button>
             {open && (
               <AlertDialog>
                 <AlertDialogTrigger render={<Button variant="outline" size="sm" />}>
                   <XCircle className="size-4" />
-                  סגור
+                  {tr("סגור@action")}
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>לסגור את המשא ומתן?</AlertDialogTitle>
+                    <AlertDialogTitle>{tr("לסגור את המשא ומתן?")}</AlertDialogTitle>
                     <AlertDialogDescription>
-                      טיוטות פתוחות יבוטלו והסוכן יפסיק לענות לספק הזה. לא יישלח לספק מייל על הסגירה.
+                      {tr("טיוטות פתוחות יבוטלו והסוכן יפסיק לענות לספק הזה. לא יישלח לספק מייל על הסגירה.")}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>ביטול</AlertDialogCancel>
-                    <AlertDialogAction onClick={closeIt}>סגור משא ומתן</AlertDialogAction>
+                    <AlertDialogCancel>{tr("ביטול")}</AlertDialogCancel>
+                    <AlertDialogAction onClick={closeIt}>{tr("סגור משא ומתן")}</AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
@@ -185,11 +186,11 @@ export default function NegotiationPage({ params }: { params: Promise<{ id: stri
               href="/approvals"
               className="flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm transition-colors hover:bg-primary/10"
             >
-              <Inbox className="size-4 text-primary" />
+              <Inbox className="size-4 text-primary-ink" />
               <span className="flex-1">
-                יש {n.drafts.length} טיוטות פתוחות במשא ומתן הזה ({n.drafts.map((d) => d.reason || ACTION_LABEL[d.action]).join(", ")})
+                {tr("יש")} {n.drafts.length} {tr("טיוטות פתוחות במשא ומתן הזה (")}{n.drafts.map((d) => tr(d.reason) || ACTION_LABEL[d.action]).join(", ")})
               </span>
-              <span className="font-medium text-primary">לאישורים ←</span>
+              <span className="font-medium text-primary-ink">{tr("לאישורים ←")}</span>
             </Link>
           )}
 
@@ -198,8 +199,8 @@ export default function NegotiationPage({ params }: { params: Promise<{ id: stri
           {item && (
             <Card>
               <CardHeader>
-                <CardTitle>מהלך ההצעות</CardTitle>
-                <CardDescription>מחיר ליחידה בכל הודעה, מול מחיר המטרה והקו האדום</CardDescription>
+                <CardTitle>{tr("מהלך ההצעות")}</CardTitle>
+                <CardDescription>{tr("מחיר ליחידה בכל הודעה, מול מחיר המטרה והקו האדום")}</CardDescription>
               </CardHeader>
               <CardContent>
                 <OfferChart messages={n.messages ?? []} item={item} />
@@ -209,8 +210,8 @@ export default function NegotiationPage({ params }: { params: Promise<{ id: stri
 
           <Card>
             <CardHeader>
-              <CardTitle>שרשור המיילים</CardTitle>
-              <CardDescription dir="ltr" className="text-end font-mono">
+              <CardTitle>{tr("שרשור המיילים")}</CardTitle>
+              <CardDescription dir="ltr" className="font-mono rtl:text-end">
                 {n.supplier_email}
               </CardDescription>
             </CardHeader>
@@ -222,20 +223,20 @@ export default function NegotiationPage({ params }: { params: Promise<{ id: stri
                     <div
                       className={cn(
                         "flex size-8 shrink-0 items-center justify-center rounded-full",
-                        ours ? "bg-series-buyer/15 text-series-buyer" : "bg-series-supplier/15 text-series-supplier",
+                        ours ? "bg-peach text-foreground" : "bg-series-supplier/15 text-series-supplier",
                       )}
                     >
                       {ours ? <Bot className="size-4" /> : <Building2 className="size-4" />}
                     </div>
                     <div className={cn("max-w-[80%] space-y-1", ours ? "" : "items-end text-end")}>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <span className="font-medium text-foreground">{ours ? "הסוכן" : n.supplier_name}</span>
+                        <span className="font-medium text-foreground">{ours ? tr("הסוכן") : n.supplier_name}</span>
                         <span>{dateTime(m.created_at)}</span>
                         {m.action && <Tone tone={ours ? "info" : "muted"}>{ACTION_LABEL[m.action] ?? m.action}</Tone>}
                         {ours && m.auto ? (
                           <Tone tone="muted">
                             <Sparkles className="size-3" />
-                            נשלח אוטומטית
+                            {tr("נשלח אוטומטית")}
                           </Tone>
                         ) : null}
                         {m.offer && <span className="font-mono">{offerText(m.offer)}</span>}
@@ -256,7 +257,7 @@ export default function NegotiationPage({ params }: { params: Promise<{ id: stri
               {!n.messages?.length && (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Mail className="size-4" />
-                  עוד לא נשלחו מיילים. בקשת הצעת המחיר ממתינה לאישור.
+                  {tr("עוד לא נשלחו מיילים. בקשת הצעת המחיר ממתינה לאישור.")}
                 </div>
               )}
             </CardContent>
@@ -267,30 +268,30 @@ export default function NegotiationPage({ params }: { params: Promise<{ id: stri
           {item && (
             <Card>
               <CardHeader>
-                <CardTitle>הפריט והגבולות</CardTitle>
+                <CardTitle>{tr("הפריט והגבולות")}</CardTitle>
               </CardHeader>
               <CardContent className="divide-y">
-                <Fact label="מק״ט" value={item.sku} mono />
-                <Fact label="קטגוריה" value={CATEGORY_LABEL[item.category] ?? item.category} />
-                <Fact label="כמות" value={item.quantity.toLocaleString()} mono />
-                <Fact label="מחיר שוק ממוצע" value={money(item.avg_price)} mono />
-                <Fact label="מחיר מטרה" value={money(item.target_price)} mono />
-                <Fact label="קו אדום" value={money(item.red_line_price)} mono />
-                <Fact label="זמן אספקה מטרה" value={`${item.target_lead_time_days} ימים`} />
-                <Fact label="עד תאריך הגג" value={`${item.days_left} ימים`} />
+                <Fact label={tr("מק״ט")} value={item.sku} mono />
+                <Fact label={tr("קטגוריה")} value={CATEGORY_LABEL[item.category] ?? item.category} />
+                <Fact label={tr("כמות")} value={item.quantity.toLocaleString()} mono />
+                <Fact label={tr("מחיר שוק ממוצע")} value={money(item.avg_price)} mono />
+                <Fact label={tr("מחיר מטרה")} value={money(item.target_price)} mono />
+                <Fact label={tr("קו אדום")} value={money(item.red_line_price)} mono />
+                <Fact label={tr("זמן אספקה מטרה")} value={tr("{target_lead_time_days} ימים", { target_lead_time_days: item.target_lead_time_days })} />
+                <Fact label={tr("עד תאריך הגג")} value={tr("{days_left} ימים", { days_left: item.days_left })} />
               </CardContent>
             </Card>
           )}
           <Card>
             <CardHeader>
-              <CardTitle>מצב המשא ומתן</CardTitle>
+              <CardTitle>{tr("מצב המשא ומתן")}</CardTitle>
             </CardHeader>
             <CardContent className="divide-y">
-              <Fact label="סבב" value={n.round} mono />
-              <Fact label="הצעת הספק האחרונה" value={offerText(n.last_supplier_offer)} mono />
-              <Fact label="ההצעה האחרונה שלנו" value={offerText(n.last_buyer_offer)} mono />
-              <Fact label="נפתח" value={dateTime(n.created_at)} />
-              {n.note && <Fact label="הערה" value={n.note} />}
+              <Fact label={tr("סבב")} value={n.round} mono />
+              <Fact label={tr("הצעת הספק האחרונה")} value={offerText(n.last_supplier_offer)} mono />
+              <Fact label={tr("ההצעה האחרונה שלנו")} value={offerText(n.last_buyer_offer)} mono />
+              <Fact label={tr("נפתח")} value={dateTime(n.created_at)} />
+              {n.note && <Fact label={tr("הערה")} value={tr(n.note)} />}
             </CardContent>
           </Card>
         </div>

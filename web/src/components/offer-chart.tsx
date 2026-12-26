@@ -2,6 +2,7 @@
 
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
+import { getDir, tr } from "@/lib/i18n";
 import type { Item, Message } from "@/lib/api";
 import { money } from "@/lib/format";
 
@@ -13,13 +14,13 @@ export function OfferChart({ messages, item }: { messages: Message[]; item: Item
     .filter((m) => m.offer)
     .map((m, i) => ({
       step: i + 1,
-      who: m.direction === "in" ? "ספק" : "אנחנו",
+      who: m.direction === "in" ? tr("ספק") : tr("אנחנו"),
       lead: m.offer!.lead_time_days,
       ...(m.direction === "in" ? { supplier: m.offer!.unit_price } : { buyer: m.offer!.unit_price }),
     }));
 
   if (points.length === 0) {
-    return <div className="flex h-56 items-center justify-center text-sm text-muted-foreground">עוד אין הצעות מחיר</div>;
+    return <div className="flex h-56 items-center justify-center text-sm text-muted-foreground">{tr("עוד אין הצעות מחיר")}</div>;
   }
 
   const prices = points.flatMap((p) => [p.buyer, p.supplier]).filter((v): v is number => v !== undefined);
@@ -28,11 +29,11 @@ export function OfferChart({ messages, item }: { messages: Message[]; item: Item
 
   return (
     <div dir="ltr">
-      <div className="mb-2 flex items-center justify-end gap-4 text-xs text-muted-foreground" dir="rtl">
-        <Legend color="var(--series-buyer)" label="ההצעות שלנו" />
-        <Legend color="var(--series-supplier)" label="הצעות הספק" />
-        <Legend color="var(--success)" label="מחיר מטרה" dashed />
-        <Legend color="var(--destructive)" label="קו אדום" dashed />
+      <div className="mb-2 flex items-center justify-end gap-4 text-xs text-muted-foreground" dir={getDir()}>
+        <Legend color="var(--series-buyer)" label={tr("ההצעות שלנו")} />
+        <Legend color="var(--series-supplier)" label={tr("הצעות הספק")} />
+        <Legend color="var(--success)" label={tr("מחיר מטרה")} dashed />
+        <Legend color="var(--destructive)" label={tr("קו אדום")} dashed />
       </div>
       <ResponsiveContainer width="100%" height={230}>
         <LineChart data={points} margin={{ top: 8, right: 56, left: 8, bottom: 4 }}>
@@ -56,13 +57,13 @@ export function OfferChart({ messages, item }: { messages: Message[]; item: Item
             y={item.target_price}
             stroke="var(--success)"
             strokeDasharray="4 4"
-            label={{ value: "יעד", position: "right", fontSize: 11, fill: "var(--muted-foreground)" }}
+            label={{ value: tr("יעד"), position: "right", fontSize: 11, fill: "var(--muted-foreground)" }}
           />
           <ReferenceLine
             y={item.red_line_price}
             stroke="var(--destructive)"
             strokeDasharray="4 4"
-            label={{ value: "קו אדום", position: "right", fontSize: 11, fill: "var(--muted-foreground)" }}
+            label={{ value: tr("קו אדום"), position: "right", fontSize: 11, fill: "var(--muted-foreground)" }}
           />
           <Tooltip
             cursor={{ stroke: "var(--muted-foreground)", strokeWidth: 1 }}
@@ -71,12 +72,12 @@ export function OfferChart({ messages, item }: { messages: Message[]; item: Item
               const p = payload[0].payload as Point;
               const price = p.buyer ?? p.supplier;
               return (
-                <div className="rounded-lg border bg-popover px-3 py-2 text-xs shadow-md" dir="rtl">
+                <div className="rounded-lg border bg-popover px-3 py-2 text-xs shadow-md" dir={getDir()}>
                   <div className="font-medium">
-                    {p.who} · הודעה #{p.step}
+                    {p.who} {tr("· הודעה #")}{p.step}
                   </div>
                   <div className="mt-1 font-mono">{money(price)}</div>
-                  <div className="text-muted-foreground">{p.lead} ימי אספקה</div>
+                  <div className="text-muted-foreground">{p.lead} {tr("ימי אספקה")}</div>
                 </div>
               );
             }}

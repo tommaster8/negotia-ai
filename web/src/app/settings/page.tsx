@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { localized, tr } from "@/lib/i18n";
 import { api, useApi, type Status } from "@/lib/api";
 
 type Settings = {
@@ -40,7 +41,7 @@ type Settings = {
   countries: string[];
 };
 
-const WEIGHT_LABEL: Record<string, string> = { price: "מחיר", lead_time: "זמן אספקה", quality: "איכות", country_risk: "סיכון מדינה" };
+const WEIGHT_LABEL: Record<string, string> = localized({ price: "מחיר", lead_time: "זמן אספקה", quality: "איכות", country_risk: "סיכון מדינה" });
 
 function NumField({
   label,
@@ -94,7 +95,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
     try {
       const { countries: _c, ...body } = s;
       await api("/settings", { method: "PUT", json: body });
-      toast.success("ההגדרות נשמרו");
+      toast.success(tr("ההגדרות נשמרו"));
       window.dispatchEvent(new Event("negotia:refresh"));
     } catch (e) {
       toast.error((e as Error).message);
@@ -115,63 +116,63 @@ function SettingsForm({ initial }: { initial: Settings }) {
   return (
     <>
       <PageHeader
-        title="הגדרות"
-        description="השולח, מה הסוכן רשאי לעשות לבד, והחוקים שהוא פועל לפיהם"
+        title={tr("הגדרות")}
+        description={tr("השולח, מה הסוכן רשאי לעשות לבד, והחוקים שהוא פועל לפיהם")}
         actions={
           <Button onClick={save} disabled={busy}>
             <Save className="size-4" />
-            שמירה
+            {tr("שמירה")}
           </Button>
         }
       />
       <div className="p-8">
         <Tabs defaultValue="sender" className="gap-6">
           <TabsList>
-            <TabsTrigger value="sender">שולח ומייל</TabsTrigger>
-            <TabsTrigger value="policy">אוטונומיה</TabsTrigger>
-            <TabsTrigger value="rules">חוקי ספקים</TabsTrigger>
-            <TabsTrigger value="limits">יעדים וגבולות</TabsTrigger>
+            <TabsTrigger value="sender">{tr("שולח ומייל")}</TabsTrigger>
+            <TabsTrigger value="policy">{tr("אוטונומיה")}</TabsTrigger>
+            <TabsTrigger value="rules">{tr("חוקי ספקים")}</TabsTrigger>
+            <TabsTrigger value="limits">{tr("יעדים וגבולות")}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="sender" className="grid gap-6 lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>בשם מי נשלחים המיילים</CardTitle>
-                <CardDescription>כך הספקים רואים אתכם. חייב להתאים למה שאושר לכם.</CardDescription>
+                <CardTitle>{tr("בשם מי נשלחים המיילים")}</CardTitle>
+                <CardDescription>{tr("כך הספקים רואים אתכם. חייב להתאים למה שאושר לכם.")}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label>ארגון</Label>
+                  <Label>{tr("ארגון")}</Label>
                   <Input value={s.sender.org} onChange={(e) => patch({ sender: { ...s.sender, org: e.target.value } })} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>שם הקניין</Label>
+                  <Label>{tr("שם הקניין")}</Label>
                   <Input value={s.sender.name} onChange={(e) => patch({ sender: { ...s.sender, name: e.target.value } })} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>חתימה</Label>
+                  <Label>{tr("חתימה")}</Label>
                   <Textarea dir="ltr" rows={3} value={s.sender.signature} onChange={(e) => patch({ sender: { ...s.sender, signature: e.target.value } })} />
                 </div>
               </CardContent>
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle>חיבורים</CardTitle>
-                <CardDescription>מוגדרים בקובץ ‎.env בשרת</CardDescription>
+                <CardTitle>{tr("חיבורים")}</CardTitle>
+                <CardDescription>{tr("מוגדרים בקובץ ‎.env בשרת")}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <div className="flex items-center gap-2">
                   {status?.email_configured ? <CheckCircle2 className="size-4 text-success" /> : <XCircle className="size-4 text-destructive" />}
                   <Mail className="size-4 text-muted-foreground" />
-                  <span>תיבת מייל:</span>
+                  <span>{tr("תיבת מייל:")}</span>
                   <span className="font-mono" dir="ltr">
-                    {status?.email ?? "לא מחוברת"}
+                    {status?.email ?? tr("לא מחוברת")}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
                   {status?.llm_available ? <CheckCircle2 className="size-4 text-success" /> : <XCircle className="size-4 text-destructive" />}
                   <span>Claude:</span>
-                  <span className="font-mono">{status?.llm_available ? status.model : "אין מפתח API"}</span>
+                  <span className="font-mono">{status?.llm_available ? status.model : tr("אין מפתח API")}</span>
                 </div>
               </CardContent>
             </Card>
@@ -180,32 +181,32 @@ function SettingsForm({ initial }: { initial: Settings }) {
           <TabsContent value="policy">
             <Card>
               <CardHeader>
-                <CardTitle>מה הסוכן שולח לבד</CardTitle>
+                <CardTitle>{tr("מה הסוכן שולח לבד")}</CardTitle>
                 <CardDescription>
-                  הצעות נגד עד מחיר המטרה ותזכורות יוצאות אוטומטית. מייל ראשון לספק, סגירת עסקה, הצעה מעל מחיר המטרה ופרישה תמיד ממתינים לאישור.
+                  {tr("הצעות נגד עד מחיר המטרה ותזכורות יוצאות אוטומטית. מייל ראשון לספק, סגירת עסקה, הצעה מעל מחיר המטרה ופרישה תמיד ממתינים לאישור.")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
                 <label className="flex items-center justify-between gap-4 rounded-xl border p-4 md:col-span-2 xl:col-span-3">
                   <div>
-                    <div className="font-medium">שליחה אוטומטית</div>
-                    <div className="text-sm text-muted-foreground">כשכבוי, כל מייל ממתין לאישור שלכם</div>
+                    <div className="font-medium">{tr("שליחה אוטומטית")}</div>
+                    <div className="text-sm text-muted-foreground">{tr("כשכבוי, כל מייל ממתין לאישור שלכם")}</div>
                   </div>
                   <Switch checked={s.send_policy.auto_send} onCheckedChange={(v) => policy({ auto_send: v })} />
                 </label>
-                <NumField label="מכסה יומית" value={s.send_policy.daily_cap} onChange={(v) => policy({ daily_cap: v })} suffix="מיילים" />
+                <NumField label={tr("מכסה יומית")} value={s.send_policy.daily_cap} onChange={(v) => policy({ daily_cap: v })} suffix={tr("מיילים")} />
                 <NumField
-                  label="מרווח מינימלי לאותו ספק"
+                  label={tr("מרווח מינימלי לאותו ספק")}
                   value={s.send_policy.min_gap_minutes}
                   onChange={(v) => policy({ min_gap_minutes: v })}
-                  suffix="דקות"
-                  hint="כדי שהסוכן לא יענה תוך שניות"
+                  suffix={tr("דקות")}
+                  hint={tr("כדי שהסוכן לא יענה תוך שניות")}
                 />
-                <NumField label="תדירות בדיקת התיבה" value={s.send_policy.watch_interval_minutes} onChange={(v) => policy({ watch_interval_minutes: v })} suffix="דקות" />
-                <NumField label="תזכורת אחרי" value={s.send_policy.reminder_after_days} onChange={(v) => policy({ reminder_after_days: v })} suffix="ימים בלי מענה" />
-                <NumField label="מקסימום תזכורות" value={s.send_policy.max_reminders} onChange={(v) => policy({ max_reminders: v })} hint="אחריהן המשא ומתן נסגר" />
-                <NumField label="סיכום יומי בטלגרם" value={s.send_policy.daily_summary_hour ?? 8} onChange={(v) => policy({ daily_summary_hour: v })} suffix=":00" hint="השעה שבה נשלח הסיכום" />
-                <NumField label="מקסימום סבבים" value={s.max_rounds} onChange={(v) => patch({ max_rounds: v })} />
+                <NumField label={tr("תדירות בדיקת התיבה")} value={s.send_policy.watch_interval_minutes} onChange={(v) => policy({ watch_interval_minutes: v })} suffix={tr("דקות")} />
+                <NumField label={tr("תזכורת אחרי")} value={s.send_policy.reminder_after_days} onChange={(v) => policy({ reminder_after_days: v })} suffix={tr("ימים בלי מענה")} />
+                <NumField label={tr("מקסימום תזכורות")} value={s.send_policy.max_reminders} onChange={(v) => policy({ max_reminders: v })} hint={tr("אחריהן המשא ומתן נסגר")} />
+                <NumField label={tr("סיכום יומי בטלגרם")} value={s.send_policy.daily_summary_hour ?? 8} onChange={(v) => policy({ daily_summary_hour: v })} suffix=":00" hint={tr("השעה שבה נשלח הסיכום")} />
+                <NumField label={tr("מקסימום סבבים")} value={s.max_rounds} onChange={(v) => patch({ max_rounds: v })} />
               </CardContent>
             </Card>
           </TabsContent>
@@ -213,12 +214,12 @@ function SettingsForm({ initial }: { initial: Settings }) {
           <TabsContent value="rules">
             <Card>
               <CardHeader>
-                <CardTitle>לאילו ספקים מותר לפנות</CardTitle>
-                <CardDescription>הסינון רץ לפני כל משא ומתן, והסוכן לא פונה לספק שלא עומד בו</CardDescription>
+                <CardTitle>{tr("לאילו ספקים מותר לפנות")}</CardTitle>
+                <CardDescription>{tr("הסינון רץ לפני כל משא ומתן, והסוכן לא פונה לספק שלא עומד בו")}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="space-y-2">
-                  <Label>מדינות אסורות</Label>
+                  <Label>{tr("מדינות אסורות")}</Label>
                   <div className="flex flex-wrap gap-3">
                     {s.countries.map((c) => (
                       <label key={c} className="flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm">
@@ -235,11 +236,11 @@ function SettingsForm({ initial }: { initial: Settings }) {
                 </div>
                 <div className="grid gap-6 md:grid-cols-3">
                   <label className="flex items-center justify-between gap-4 rounded-xl border p-4">
-                    <span className="text-sm font-medium">חובת AS9100</span>
+                    <span className="text-sm font-medium">{tr("חובת AS9100")}</span>
                     <Switch checked={s.require_as9100} onCheckedChange={(v) => patch({ require_as9100: v })} />
                   </label>
-                  <NumField label="איכות מינימלית" value={s.min_quality} step={0.1} onChange={(v) => patch({ min_quality: v })} suffix="מתוך 5" />
-                  <NumField label="ספקים לכל פריט" value={s.max_suppliers_per_item} onChange={(v) => patch({ max_suppliers_per_item: v })} />
+                  <NumField label={tr("איכות מינימלית")} value={s.min_quality} step={0.1} onChange={(v) => patch({ min_quality: v })} suffix={tr("מתוך 5")} />
+                  <NumField label={tr("ספקים לכל פריט")} value={s.max_suppliers_per_item} onChange={(v) => patch({ max_suppliers_per_item: v })} />
                 </div>
               </CardContent>
             </Card>
@@ -248,40 +249,40 @@ function SettingsForm({ initial }: { initial: Settings }) {
           <TabsContent value="limits" className="grid gap-6 lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>ברירות מחדל לגבולות</CardTitle>
-                <CardDescription>משמשות כשבפריט לא הוגדרו מחיר מטרה, קו אדום או זמן אספקה מטרה</CardDescription>
+                <CardTitle>{tr("ברירות מחדל לגבולות")}</CardTitle>
+                <CardDescription>{tr("משמשות כשבפריט לא הוגדרו מחיר מטרה, קו אדום או זמן אספקה מטרה")}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <NumField
-                  label="מחיר מטרה: הנחה ממחיר השוק"
+                  label={tr("מחיר מטרה: הנחה ממחיר השוק")}
                   value={Math.round(s.target_price_discount * 100)}
                   onChange={(v) => patch({ target_price_discount: v / 100 })}
                   suffix="%"
                 />
                 <NumField
-                  label="קו אדום: תוספת על מחיר השוק"
+                  label={tr("קו אדום: תוספת על מחיר השוק")}
                   value={Math.round(s.red_line_markup * 100)}
                   onChange={(v) => patch({ red_line_markup: v / 100 })}
                   suffix="%"
                 />
                 <NumField
-                  label="זמן אספקה מטרה: מרווח לפני תאריך הגג"
+                  label={tr("זמן אספקה מטרה: מרווח לפני תאריך הגג")}
                   value={s.target_lead_time_buffer_days}
                   onChange={(v) => patch({ target_lead_time_buffer_days: v })}
-                  suffix="ימים"
+                  suffix={tr("ימים")}
                 />
                 <NumField
-                  label="העברה לאישור כשהמחיר עובר"
+                  label={tr("העברה לאישור כשהמחיר עובר")}
                   value={Math.round(s.escalation_zone_share * 100)}
                   onChange={(v) => patch({ escalation_zone_share: v / 100 })}
-                  suffix="% מהטווח בין היעד לקו האדום"
+                  suffix={tr("% מהטווח בין היעד לקו האדום")}
                 />
               </CardContent>
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle>משקלי פונקציית ההחלטה</CardTitle>
-                <CardDescription>איך משווים בין עסקאות מכמה ספקים (TOPSIS). הסכום צריך להיות 100%.</CardDescription>
+                <CardTitle>{tr("משקלי פונקציית ההחלטה")}</CardTitle>
+                <CardDescription>{tr("איך משווים בין עסקאות מכמה ספקים (TOPSIS). הסכום צריך להיות 100%.")}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 {Object.entries(s.decision_weights).map(([k, v]) => (
@@ -294,7 +295,7 @@ function SettingsForm({ initial }: { initial: Settings }) {
                   />
                 ))}
                 <p className={`text-sm ${Math.abs(weightSum - 1) > 0.001 ? "text-destructive" : "text-muted-foreground"}`}>
-                  סה״כ: {Math.round(weightSum * 100)}%
+                  {tr("סה״כ:")} {Math.round(weightSum * 100)}%
                 </p>
               </CardContent>
             </Card>

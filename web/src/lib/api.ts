@@ -1,8 +1,9 @@
 "use client";
 
+import { tr } from "@/lib/i18n";
 import { useCallback, useEffect, useState } from "react";
 
-export type Offer = { unit_price: number; lead_time_days: number };
+export type Offer = { unit_price: number; lead_time_days: number; payment_days?: number | null };
 
 export type Item = {
   sku: string;
@@ -125,20 +126,21 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
     cache: "no-store",
   });
   if (!res.ok) {
-    let message = `שגיאה ${res.status}`;
+    const generic = tr("שגיאה {status}", { status: res.status });
+    let message = generic;
     let details: string[] = [];
     try {
       const data = await res.json();
       const d = data.detail;
-      if (typeof d === "string") message = d;
+      if (typeof d === "string") message = tr(d);
       else if (d?.errors) {
-        message = "יש שגיאות שצריך לתקן";
-        details = d.errors;
+        message = tr("יש שגיאות שצריך לתקן");
+        details = d.errors.map((e: string) => tr(e));
       }
     } catch {
       /* not JSON */
     }
-    if (res.status >= 500 && message.startsWith("שגיאה")) message = "שרת ה-API לא זמין. ודאו שהוא רץ (ראו README).";
+    if (res.status >= 500 && message === generic) message = tr("שרת ה-API לא זמין. ודאו שהוא רץ (ראו README).");
     throw new ApiError(message, details);
   }
   return res.json() as Promise<T>;

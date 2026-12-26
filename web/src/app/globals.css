@@ -40,6 +40,8 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-peach: var(--peach);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -54,43 +56,48 @@
 }
 
 :root {
-  --background: oklch(0.985 0.003 255);
-  --foreground: oklch(0.2 0.02 260);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.02 260);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.02 260);
-  --primary: oklch(0.45 0.15 262);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.96 0.008 255);
-  --secondary-foreground: oklch(0.25 0.03 260);
-  --muted: oklch(0.96 0.006 255);
-  --muted-foreground: oklch(0.52 0.02 260);
-  --accent: oklch(0.95 0.015 260);
-  --accent-foreground: oklch(0.3 0.08 262);
-  --destructive: oklch(0.577 0.215 27);
-  --border: oklch(0.915 0.008 255);
-  --input: oklch(0.9 0.01 255);
-  --ring: oklch(0.6 0.12 262);
-  --success: oklch(0.55 0.13 155);
-  --warning: oklch(0.7 0.15 70);
-  --info: oklch(0.55 0.14 250);
-  --series-buyer: #2a78d6;
-  --series-supplier: #eb6834;
-  --chart-1: #2a78d6;
-  --chart-2: #eb6834;
-  --chart-3: #1baf7a;
-  --chart-4: #eda100;
-  --chart-5: #6250d6;
+  /* Brand: cream #F4F0E8, peach #FFB380, orange #FF5500, black #141414.
+     White text on the orange is too faint (3.2:1), so text on it is black,
+     and orange text on a light background uses the darker --primary-ink. */
+  --background: #f4f0e8;
+  --foreground: #141414;
+  --card: #fffefb;
+  --card-foreground: #141414;
+  --popover: #fffefb;
+  --popover-foreground: #141414;
+  --primary: #ff5500;
+  --primary-foreground: #141414;
+  --primary-ink: #b33800;
+  --peach: #ffb380;
+  --secondary: #ece5d8;
+  --secondary-foreground: #141414;
+  --muted: #f1ebe0;
+  --muted-foreground: #655e54;
+  --accent: #ffe6d3;
+  --accent-foreground: #141414;
+  --destructive: #b4112f;
+  --border: #e2dacb;
+  --input: #d3c9b7;
+  --ring: #ff5500;
+  --success: #1c7a4b;
+  --warning: #dca000;
+  --info: #b33800;
+  --series-buyer: #ff5500;
+  --series-supplier: #141414;
+  --chart-1: #ff5500;
+  --chart-2: #141414;
+  --chart-3: #ffb380;
+  --chart-4: #8a8175;
+  --chart-5: #b33800;
   --radius: 0.625rem;
-  --sidebar: oklch(0.24 0.05 262);
-  --sidebar-foreground: oklch(0.93 0.01 260);
-  --sidebar-primary: oklch(0.7 0.13 255);
-  --sidebar-primary-foreground: oklch(0.2 0.02 260);
-  --sidebar-accent: oklch(0.31 0.06 262);
-  --sidebar-accent-foreground: oklch(0.98 0 0);
-  --sidebar-border: oklch(0.32 0.05 262);
-  --sidebar-ring: oklch(0.6 0.12 262);
+  --sidebar: #141414;
+  --sidebar-foreground: #f4f0e8;
+  --sidebar-primary: #ff5500;
+  --sidebar-primary-foreground: #141414;
+  --sidebar-accent: #2b2825;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #34302c;
+  --sidebar-ring: #ffb380;
 }
 
 .dark {
@@ -137,4 +144,8 @@
   html {
     @apply font-sans;
   }
+}
+/* English was chosen, but the server HTML is Hebrew: keep it hidden until it is replaced */
+html[data-lang-pending] body {
+  visibility: hidden;
 }

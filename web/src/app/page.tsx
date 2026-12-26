@@ -20,6 +20,7 @@ import { PageHeader } from "@/components/app-shell";
 import { StatusBadge } from "@/components/status-badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { tr } from "@/lib/i18n";
 import { useApi, type Draft, type Message, type Negotiation } from "@/lib/api";
 import { ACTION_LABEL, money, offerText, relTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -51,7 +52,7 @@ function Stat({
           <div className="text-sm text-muted-foreground">{label}</div>
           <div className="mt-1 font-mono text-3xl font-semibold tabular-nums tracking-tight">{value}</div>
         </div>
-        <div className="flex size-9 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+        <div className="flex size-9 items-center justify-center rounded-lg bg-peach text-foreground">
           <Icon className="size-4" />
         </div>
       </CardContent>
@@ -62,15 +63,15 @@ function Stat({
 
 function Onboarding({ items, suppliers }: { items: number; suppliers: number }) {
   const steps = [
-    { done: items > 0, title: "ייבוא פריטים", text: "קובץ Excel או CSV עם מק\"טים, כמויות, מחיר שוק ותאריך גג.", href: "/items", icon: Package },
-    { done: suppliers > 0, title: "הוספת ספקים", text: "ידנית, מקובץ, או בחיפוש אוטומטי באינטרנט לפי מק\"ט.", href: "/suppliers", icon: Building2 },
-    { done: false, title: "פתיחת משא ומתן", text: "בוחרים פריט וספקים, והסוכן שולח בקשת הצעת מחיר.", href: "/negotiations", icon: Handshake },
+    { done: items > 0, title: tr("ייבוא פריטים"), text: tr("קובץ Excel או CSV עם מק\"טים, כמויות, מחיר שוק ותאריך גג."), href: "/items", icon: Package },
+    { done: suppliers > 0, title: tr("הוספת ספקים"), text: tr("ידנית, מקובץ, או בחיפוש אוטומטי באינטרנט לפי מק\"ט."), href: "/suppliers", icon: Building2 },
+    { done: false, title: tr("פתיחת משא ומתן"), text: tr("בוחרים פריט וספקים, והסוכן שולח בקשת הצעת מחיר."), href: "/negotiations", icon: Handshake },
   ];
   return (
     <Card>
       <CardHeader>
-        <CardTitle>מתחילים לעבוד</CardTitle>
-        <CardDescription>המערכת עובדת רק עם נתונים אמיתיים. שלושה צעדים והסוכן מתחיל לנהל משא ומתן.</CardDescription>
+        <CardTitle>{tr("מתחילים לעבוד")}</CardTitle>
+        <CardDescription>{tr("המערכת עובדת רק עם נתונים אמיתיים. שלושה צעדים והסוכן מתחיל לנהל משא ומתן.")}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3 md:grid-cols-3">
         {steps.map((s, i) => (
@@ -119,7 +120,7 @@ export default function DashboardPage() {
 
   return (
     <>
-      <PageHeader title="לוח בקרה" description="מה קורה עכשיו במשאים ומתנים מול הספקים" />
+      <PageHeader title={tr("לוח בקרה")} description={tr("מה קורה עכשיו במשאים ומתנים מול הספקים")} />
       <div className="space-y-6 p-8">
         {needsSetup && <Onboarding items={c.items} suppliers={c.suppliers} />}
 
@@ -128,11 +129,11 @@ export default function DashboardPage() {
             Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-[104px] rounded-xl" />)
           ) : (
             <>
-              <Stat label="ממתין לאישור שלכם" value={c.pending_approval} icon={Inbox} href="/approvals" emphasis={c.pending_approval > 0} />
-              <Stat label="משאים ומתנים פעילים" value={c.active} icon={Handshake} href="/negotiations" />
-              <Stat label="דורש טיפול" value={c.needs_attention} icon={AlertTriangle} href="/negotiations?status=needs_attention" />
-              <Stat label="עסקאות שנסגרו" value={c.deals} icon={CheckCircle2} href="/negotiations?status=deal" />
-              <Stat label="חיסכון מול מחיר שוק" value={money(data.savings_vs_market, { compact: true })} icon={PiggyBank} />
+              <Stat label={tr("ממתין לאישור שלכם")} value={c.pending_approval} icon={Inbox} href="/approvals" emphasis={c.pending_approval > 0} />
+              <Stat label={tr("משאים ומתנים פעילים")} value={c.active} icon={Handshake} href="/negotiations" />
+              <Stat label={tr("דורש טיפול")} value={c.needs_attention} icon={AlertTriangle} href="/negotiations?status=needs_attention" />
+              <Stat label={tr("עסקאות שנסגרו")} value={c.deals} icon={CheckCircle2} href="/negotiations?status=deal" />
+              <Stat label={tr("חיסכון מול מחיר שוק")} value={money(data.savings_vs_market, { compact: true })} icon={PiggyBank} />
             </>
           )}
         </div>
@@ -140,9 +141,9 @@ export default function DashboardPage() {
         <div className="grid gap-6 lg:grid-cols-5">
           <Card className="lg:col-span-3">
             <CardHeader>
-              <CardTitle>מחכה לכם</CardTitle>
+              <CardTitle>{tr("מחכה לכם")}</CardTitle>
               <CardDescription>
-                {todo ? `${todo} פריטים דורשים החלטה של קניין` : "אין כרגע שום דבר שמחכה לכם"}
+                {todo ? tr("{todo} פריטים דורשים החלטה של קניין", { todo }) : tr("אין כרגע שום דבר שמחכה לכם")}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
@@ -152,17 +153,17 @@ export default function DashboardPage() {
                   href="/approvals"
                   className="flex items-center gap-3 rounded-lg border p-3 transition-colors hover:bg-accent/40"
                 >
-                  <Inbox className="size-4 text-primary" />
+                  <Inbox className="size-4 text-primary-ink" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">
                       {ACTION_LABEL[d.action] ?? d.action} · {d.negotiation?.supplier_name}
                     </div>
                     <div className="truncate text-xs text-muted-foreground">
-                      {d.negotiation?.sku} · {d.reason}
+                      {d.negotiation?.sku} · {tr(d.reason)}
                     </div>
                   </div>
                   {d.offer && <span className="font-mono text-xs tabular-nums">{offerText(d.offer)}</span>}
-                  <ChevronLeft className="size-4 text-muted-foreground" />
+                  <ChevronLeft className="size-4 ltr:rotate-180 text-muted-foreground" />
                 </Link>
               ))}
               {attention?.map((n) => (
@@ -176,15 +177,15 @@ export default function DashboardPage() {
                     <div className="truncate text-sm font-medium">
                       {n.tag} · {n.supplier_name}
                     </div>
-                    <div className="truncate text-xs text-muted-foreground">{n.note}</div>
+                    <div className="truncate text-xs text-muted-foreground">{tr(n.note)}</div>
                   </div>
-                  <ChevronLeft className="size-4 text-muted-foreground" />
+                  <ChevronLeft className="size-4 ltr:rotate-180 text-muted-foreground" />
                 </Link>
               ))}
               {todo === 0 && (
                 <div className="flex items-center gap-2 rounded-lg bg-muted/50 p-4 text-sm text-muted-foreground">
                   <CheckCircle2 className="size-4 text-success" />
-                  הכול מטופל. הסוכן ממשיך לעבוד לבד בתוך הגבולות שהגדרתם.
+                  {tr("הכול מטופל. הסוכן ממשיך לעבוד לבד בתוך הגבולות שהגדרתם.")}
                 </div>
               )}
             </CardContent>
@@ -192,12 +193,12 @@ export default function DashboardPage() {
 
           <Card className="lg:col-span-2">
             <CardHeader>
-              <CardTitle>פעילות אחרונה</CardTitle>
-              <CardDescription>מיילים שנשלחו והתקבלו</CardDescription>
+              <CardTitle>{tr("פעילות אחרונה")}</CardTitle>
+              <CardDescription>{tr("מיילים שנשלחו והתקבלו")}</CardDescription>
             </CardHeader>
             <CardContent>
               {!data?.recent.length ? (
-                <p className="text-sm text-muted-foreground">עוד אין פעילות.</p>
+                <p className="text-sm text-muted-foreground">{tr("עוד אין פעילות.")}</p>
               ) : (
                 <ol className="relative space-y-4 border-s ps-5">
                   {data.recent.map((m) => (
@@ -216,15 +217,15 @@ export default function DashboardPage() {
                       </span>
                       <Link href={`/negotiations/${m.negotiation_id}`} className="block hover:underline">
                         <div className="text-sm">
-                          <span className="font-medium">{m.direction === "in" ? m.supplier_name : "הסוכן"}</span>{" "}
+                          <span className="font-medium">{m.direction === "in" ? m.supplier_name : tr("הסוכן")}</span>{" "}
                           <span className="text-muted-foreground">
-                            {m.direction === "in" ? "ענה" : (ACTION_LABEL[m.action] ?? "שלח")}
+                            {m.direction === "in" ? tr("ענה") : (ACTION_LABEL[m.action] ?? tr("שלח"))}
                           </span>
                           {m.offer && <span className="font-mono text-xs"> · {offerText(m.offer)}</span>}
                         </div>
                         <div className="text-xs text-muted-foreground">
                           {m.tag} · {relTime(m.created_at)}
-                          {m.auto ? " · אוטומטי" : ""}
+                          {m.auto ? tr(" · אוטומטי") : ""}
                         </div>
                       </Link>
                     </li>

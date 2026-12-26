@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { localized, tr } from "@/lib/i18n";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -37,15 +38,15 @@ type MemoryData = {
   facts: Fact[];
 };
 
-const CATEGORY: Record<string, string> = { hardware: "חומרה", chemical: "כימיקלים" };
-const KIND: Record<string, string> = { distributor: "מפיץ", manufacturer: "יצרן" };
-const PERSONAS = [
+const CATEGORY: Record<string, string> = localized({ hardware: "חומרה", chemical: "כימיקלים" });
+const KIND: Record<string, string> = localized({ distributor: "מפיץ", manufacturer: "יצרן" });
+const PERSONAS = localized([
   { id: "market", label: "ההתנהגות של כל ספק" },
   { id: "tough", label: "כולם קשוחים" },
   { id: "balanced", label: "כולם מאוזנים" },
   { id: "flexible", label: "כולם גמישים" },
   { id: "slow", label: "כולם איטיים" },
-];
+]);
 
 function signed(v: number, unit = "%") {
   const r = Math.round(v * 10) / 10;
@@ -58,23 +59,23 @@ function factText(f: Fact): React.ReactNode {
   const n = (s: string) => <span dir="ltr" className="font-mono text-xs">{s}</span>;
   switch (f.relation) {
     case "opening_vs_avg":
-      return <>פתח ב-{n(signed(v))} מהמחיר הממוצע בשוק</>;
+      return <>{tr("פתח ב-")}{n(signed(v))} {tr("מהמחיר הממוצע בשוק")}</>;
     case "lead_vs_need":
-      return <>זמן אספקה ראשון: {n(signed(v, ""))} ימים ביחס למועד הנדרש</>;
+      return <>{tr("זמן אספקה ראשון:")} {n(signed(v, ""))} {tr("ימים ביחס למועד הנדרש")}</>;
     case "final_vs_avg":
-      return <>נסגר ב-{n(signed(v))} מהמחיר הממוצע</>;
+      return <>{tr("נסגר ב-")}{n(signed(v))} {tr("מהמחיר הממוצע")}</>;
     case "rounds_used":
-      return <>נסגר אחרי {v} סבבים</>;
+      return <>{tr("נסגר אחרי")} {v} {tr("סבבים@lower")}</>;
     case "no_deal":
-      return <>בלי עסקה, המשא ומתן הסתיים בסבב {v}</>;
+      return <>{tr("בלי עסקה, המשא ומתן הסתיים בסבב")} {v}</>;
     case "concession_style":
       return (
         <>
-          {v < 1 ? "מחזיק חזק ומוותר מאוחר" : v > 1 ? "מוותר מוקדם" : "מוותר בקצב קבוע"} ({n(`β=${v}`)})
+          {v < 1 ? tr("מחזיק חזק ומוותר מאוחר") : v > 1 ? tr("מוותר מוקדם") : tr("מוותר בקצב קבוע")} ({n(`β=${v}`)})
         </>
       );
     case "reacts_to_competition":
-      return v > 0.05 ? <>ירד {n(`${Math.round(v * 10) / 10}%`)} אחרי ששמע על הצעה מתחרה</> : <>לא ירד אחרי ששמע על הצעה מתחרה</>;
+      return v > 0.05 ? <>{tr("ירד")} {n(`${Math.round(v * 10) / 10}%`)} {tr("אחרי ששמע על הצעה מתחרה")}</> : <>{tr("לא ירד אחרי ששמע על הצעה מתחרה")}</>;
     default:
       return f.text;
   }
@@ -116,7 +117,7 @@ function Graph({
   cats.forEach((c, i) => (catPos[c] = [340, ((i + 0.5) * H) / cats.length]));
 
   return (
-    <svg viewBox={`0 0 680 ${H}`} className="w-full" role="img" aria-label="ספקים וקטגוריות בזיכרון">
+    <svg viewBox={`0 0 680 ${H}`} className="w-full" role="img" aria-label={tr("ספקים וקטגוריות בזיכרון")}>
       {data.suppliers.flatMap((s) =>
         cats.map((c) => {
           const n = facts.filter((f) => f.supplier_id === s.supplier_id && f.category === c).length;
@@ -127,7 +128,7 @@ function Graph({
           return (
             <line
               key={s.supplier_id + c}
-              x1={toRight ? x1 - 58 : x1 + 58}
+              x1={toRight ? x1 - 68 : x1 + 68}
               y1={y1}
               x2={toRight ? x2 + 62 : x2 - 62}
               y2={y2}
@@ -154,9 +155,9 @@ function Graph({
         return (
           <g key={s.supplier_id} className="cursor-pointer" opacity={known ? 1 : 0.35} onClick={() => onSelect(s.supplier_id)}>
             <rect
-              x={x - 58}
+              x={x - 68}
               y={y - 26}
-              width={116}
+              width={136}
               height={52}
               rx={8}
               className={cn(sel ? "fill-primary/10 stroke-primary" : "fill-card stroke-border")}
@@ -183,15 +184,15 @@ function FactRow({ f, t, items }: { f: Fact; t: number; items: MemoryData["items
     <TableRow className={cn(old && "text-muted-foreground")}>
       <TableCell className="w-28">
         {old ? (
-          <Badge variant="secondary">הוחלף בפריט {(f.invalid_at ?? 0) + 1}</Badge>
+          <Badge variant="secondary">{tr("הוחלף בפריט")} {(f.invalid_at ?? 0) + 1}</Badge>
         ) : (
-          <Badge className="bg-[oklch(0.93_0.06_150)] text-[oklch(0.38_0.1_150)]">בתוקף</Badge>
+          <Badge className="bg-[oklch(0.93_0.06_150)] text-[oklch(0.38_0.1_150)]">{tr("בתוקף")}</Badge>
         )}
       </TableCell>
       <TableCell className={cn(old && "line-through")}>{factText(f)}</TableCell>
       <TableCell className="text-xs text-muted-foreground">{CATEGORY[f.category] ?? f.category}</TableCell>
       <TableCell className="text-xs text-muted-foreground">
-        פריט {f.valid_at + 1}
+        {tr("פריט")} {f.valid_at + 1}
         {item && (
           <span dir="ltr" className="block truncate font-mono">
             {item.sku}
@@ -232,7 +233,7 @@ export default function MemoryPage() {
     setBusy(true);
     try {
       show(await api<MemoryData>("/memory/build", { method: "POST", json: { seed, persona: persona === "market" ? null : persona } }));
-      toast.success("הזיכרון נבנה מחדש");
+      toast.success(tr("הזיכרון נבנה מחדש"));
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -265,8 +266,8 @@ export default function MemoryPage() {
   return (
     <>
       <PageHeader
-        title="זיכרון ספקים"
-        description="מה הסוכן למד על כל ספק, שמור ב-Graphiti. המועצה קוראת מכאן לפני כל משא ומתן."
+        title={tr("זיכרון ספקים")}
+        description={tr("מה הסוכן למד על כל ספק, שמור ב-Graphiti. המועצה קוראת מכאן לפני כל משא ומתן.")}
         actions={
           <>
             <Select
@@ -274,7 +275,7 @@ export default function MemoryPage() {
               value={persona}
               onValueChange={(v) => v && setPersona(v as string)}
             >
-              <SelectTrigger className="w-44">
+              <SelectTrigger className="w-52">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -288,7 +289,7 @@ export default function MemoryPage() {
             <Input dir="ltr" type="number" min={0} max={99} value={seed} onChange={(e) => setSeed(Number(e.target.value))} className="w-20" aria-label="seed" />
             <Button variant="outline" onClick={rebuild} disabled={busy}>
               {busy ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-              בנה מחדש
+              {tr("בנה מחדש")}
             </Button>
           </>
         }
@@ -296,32 +297,31 @@ export default function MemoryPage() {
       <div className="space-y-6 p-8">
         <Alert>
           <Info className="size-4" />
-          <AlertTitle>זיכרון שנבנה מהסימולציה</AlertTitle>
+          <AlertTitle>{tr("זיכרון שנבנה מהסימולציה")}</AlertTitle>
           <AlertDescription>
-            הזיכרון נבנה ממעבר אחד של הסוכן על 20 הפריטים המומצאים, מול הספקים המדומים. העובדות נכתבות בקוד מתוצאות המשא ומתן,
-            בלי מודל שפה ובלי עלות, ונשמרות ב-Graphiti על מסד הגרף Kuzu. עובדה ישנה לא נמחקת: היא מסומנת כ&quot;הוחלפה&quot;.
+            {tr("הזיכרון נבנה ממעבר אחד של הסוכן על 20 הפריטים המומצאים, מול הספקים המדומים. העובדות נכתבות בקוד מתוצאות המשא ומתן, בלי מודל שפה ובלי עלות, ונשמרות ב-Graphiti על מסד הגרף Kuzu. עובדה ישנה לא נמחקת: היא מסומנת כ\"הוחלפה\".")}
           </AlertDescription>
         </Alert>
 
         {!data ? (
           <div className="flex items-center gap-3 rounded-xl border border-dashed p-8 text-sm text-muted-foreground">
             <Loader2 className="size-5 animate-spin" />
-            בונה את הזיכרון...
+            {tr("בונה את הזיכרון...")}
           </div>
         ) : (
           <>
             <div className="grid gap-3 sm:grid-cols-4">
-              <Stat label="עובדות בתוקף" value={visible.filter((f) => !isOld(f)).length} />
-              <Stat label="עובדות שהוחלפו" value={visible.filter(isOld).length} />
-              <Stat label="משאים ומתנים שנרשמו" value={negotiations} />
-              <Stat label="ספקים" value={data.suppliers.length} />
+              <Stat label={tr("עובדות בתוקף")} value={visible.filter((f) => !isOld(f)).length} />
+              <Stat label={tr("עובדות שהוחלפו")} value={visible.filter(isOld).length} />
+              <Stat label={tr("משאים ומתנים שנרשמו")} value={negotiations} />
+              <Stat label={tr("ספקים")} value={data.suppliers.length} />
             </div>
 
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Network className="size-4" />
-                  הגרף
+                  {tr("הגרף")}
                   <a
                     href="/api/memory/graphify"
                     target="_blank"
@@ -329,17 +329,17 @@ export default function MemoryPage() {
                     className={buttonVariants({ variant: "outline", size: "sm", className: "ms-auto" })}
                   >
                     <ExternalLink className="size-4" />
-                    פתח ב-Graphify
+                    {tr("פתח ב-Graphify")}
                   </a>
                 </CardTitle>
                 <CardDescription>
-                  עובי הקו הוא מספר העובדות על הספק בקטגוריה. מסגרת מקווקוות: נוספו עובדות בפריט האחרון. לחצו על ספק.
+                  {tr("עובי הקו הוא מספר העובדות על הספק בקטגוריה. מסגרת מקווקוות: נוספו עובדות בפריט האחרון. לחצו על ספק.")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex items-center gap-3">
                   <Label htmlFor="t" className="whitespace-nowrap text-muted-foreground">
-                    הזיכרון אחרי פריט
+                    {tr("הזיכרון אחרי פריט")}
                   </Label>
                   <input
                     id="t"
@@ -355,7 +355,7 @@ export default function MemoryPage() {
                 </div>
                 {data.items[t - 1] && (
                   <p className="text-xs text-muted-foreground">
-                    פריט {t}: <span dir="ltr">{data.items[t - 1].description}</span> ({CATEGORY[data.items[t - 1].category]})
+                    {tr("פריט")} {t}: <span dir="ltr">{data.items[t - 1].description}</span> ({CATEGORY[data.items[t - 1].category]})
                   </p>
                 )}
                 <Graph data={data} facts={visible} t={t} selected={selected} onSelect={setSelected} />
@@ -368,11 +368,11 @@ export default function MemoryPage() {
                   <CardTitle>
                     {selected} {supplier && <span className="font-normal text-muted-foreground">· {supplier.name}</span>}
                   </CardTitle>
-                  <CardDescription>זה מה שאנליסט הספקים במועצה רואה על הספק הזה, עם מזהה לכל עובדה.</CardDescription>
+                  <CardDescription>{tr("זה מה שאנליסט הספקים במועצה רואה על הספק הזה, עם מזהה לכל עובדה.")}</CardDescription>
                 </div>
                 <label className="flex items-center gap-2 text-sm">
                   <Switch checked={showHistory} onCheckedChange={setShowHistory} />
-                  הצג עובדות שהוחלפו
+                  {tr("הצג עובדות שהוחלפו")}
                 </label>
               </CardHeader>
               <CardContent className="p-0">
@@ -380,11 +380,11 @@ export default function MemoryPage() {
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-muted/40">
-                        <TableHead>מצב</TableHead>
-                        <TableHead>העובדה</TableHead>
-                        <TableHead>קטגוריה</TableHead>
-                        <TableHead>מקור</TableHead>
-                        <TableHead className="text-end">מזהה</TableHead>
+                        <TableHead>{tr("מצב")}</TableHead>
+                        <TableHead>{tr("העובדה")}</TableHead>
+                        <TableHead>{tr("קטגוריה")}</TableHead>
+                        <TableHead>{tr("מקור")}</TableHead>
+                        <TableHead className="text-end">{tr("מזהה")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -394,7 +394,7 @@ export default function MemoryPage() {
                     </TableBody>
                   </Table>
                 ) : (
-                  <p className="px-6 pb-6 text-sm text-muted-foreground">עוד אין עובדות על הספק הזה בנקודת הזמן הזו.</p>
+                  <p className="px-6 pb-6 text-sm text-muted-foreground">{tr("עוד אין עובדות על הספק הזה בנקודת הזמן הזו.")}</p>
                 )}
               </CardContent>
             </Card>
@@ -403,10 +403,10 @@ export default function MemoryPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Search className="size-4" />
-                  חיפוש בזיכרון
+                  {tr("חיפוש בזיכרון")}
                 </CardTitle>
                 <CardDescription>
-                  החיפוש המשולב של Graphiti: מילות מפתח ווקטורים. הוא רץ על נוסח העובדות באנגלית, כפי שהמועצה מקבלת אותן.
+                  {tr("החיפוש המשולב של Graphiti: מילות מפתח ווקטורים. הוא רץ על נוסח העובדות באנגלית, כפי שהמועצה מקבלת אותן.")}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -414,7 +414,7 @@ export default function MemoryPage() {
                   <Input dir="ltr" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="competing offer" />
                   <Button type="submit" disabled={searching || !query.trim()}>
                     {searching ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />}
-                    חפש
+                    {tr("חפש")}
                   </Button>
                 </form>
                 {hits &&
@@ -425,7 +425,7 @@ export default function MemoryPage() {
                           <TableRow key={f.id}>
                             <TableCell className="w-16 font-medium">{f.supplier_id}</TableCell>
                             <TableCell>{factText(f)}</TableCell>
-                            <TableCell className="text-xs text-muted-foreground">פריט {f.valid_at + 1}</TableCell>
+                            <TableCell className="text-xs text-muted-foreground">{tr("פריט")} {f.valid_at + 1}</TableCell>
                             <TableCell dir="ltr" className="text-end font-mono text-xs text-muted-foreground">
                               {f.id}
                             </TableCell>
@@ -434,7 +434,7 @@ export default function MemoryPage() {
                       </TableBody>
                     </Table>
                   ) : (
-                    <p className="text-sm text-muted-foreground">לא נמצאו עובדות. נסו מילים באנגלית, כמו opened או walked away.</p>
+                    <p className="text-sm text-muted-foreground">{tr("לא נמצאו עובדות. נסו מילים באנגלית, כמו opened או walked away.")}</p>
                   ))}
               </CardContent>
             </Card>

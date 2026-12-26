@@ -12,17 +12,18 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { localized, tr } from "@/lib/i18n";
 import { useApi, type Negotiation } from "@/lib/api";
 import { money, relTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const FILTERS = [
+const FILTERS = localized([
   { value: "all", label: "הכול" },
   { value: "active", label: "פעילים" },
   { value: "needs_attention", label: "דורש טיפול" },
   { value: "deal", label: "עסקאות" },
   { value: "closed", label: "סגורים" },
-];
+]);
 
 function VsTarget({ n }: { n: Negotiation }) {
   const o = n.last_supplier_offer;
@@ -53,8 +54,8 @@ function NegotiationsTable() {
   return (
     <>
       <PageHeader
-        title="משאים ומתנים"
-        description="כל המשאים והמתנים מול ספקים אמיתיים, במייל"
+        title={tr("משאים ומתנים")}
+        description={tr("כל המשאים והמתנים מול ספקים אמיתיים, במייל")}
         actions={<NewNegotiationDialog onStarted={reload} />}
       />
       <div className="space-y-4 p-8">
@@ -76,8 +77,8 @@ function NegotiationsTable() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon={Handshake}
-            title={filter === "all" ? "עוד אין משאים ומתנים" : "אין משאים ומתנים בסטטוס הזה"}
-            description="פותחים משא ומתן חדש: בוחרים פריט וספקים, והסוכן מכין בקשת הצעת מחיר."
+            title={filter === "all" ? tr("עוד אין משאים ומתנים") : tr("אין משאים ומתנים בסטטוס הזה")}
+            description={tr("פותחים משא ומתן חדש: בוחרים פריט וספקים, והסוכן מכין בקשת הצעת מחיר.")}
             action={filter === "all" ? <NewNegotiationDialog onStarted={reload} /> : undefined}
           />
         ) : (
@@ -85,15 +86,15 @@ function NegotiationsTable() {
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/40">
-                  <TableHead>מזהה</TableHead>
-                  <TableHead>פריט</TableHead>
-                  <TableHead>ספק</TableHead>
-                  <TableHead>סטטוס</TableHead>
-                  <TableHead className="text-center">סבב</TableHead>
-                  <TableHead>הצעת הספק</TableHead>
-                  <TableHead>מול יעד</TableHead>
-                  <TableHead>ההצעה שלנו</TableHead>
-                  <TableHead>פעילות אחרונה</TableHead>
+                  <TableHead>{tr("מזהה")}</TableHead>
+                  <TableHead>{tr("פריט")}</TableHead>
+                  <TableHead>{tr("ספק")}</TableHead>
+                  <TableHead>{tr("סטטוס")}</TableHead>
+                  <TableHead className="text-center">{tr("סבב")}</TableHead>
+                  <TableHead>{tr("הצעת הספק")}</TableHead>
+                  <TableHead>{tr("מול יעד")}</TableHead>
+                  <TableHead>{tr("ההצעה שלנו")}</TableHead>
+                  <TableHead>{tr("פעילות אחרונה")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -111,14 +112,14 @@ function NegotiationsTable() {
                     <TableCell className="font-medium">{n.supplier_name}</TableCell>
                     <TableCell>
                       <StatusBadge status={n.status} />
-                      {n.open_drafts > 0 && <div className="mt-1 text-xs text-primary">{n.open_drafts} טיוטות פתוחות</div>}
+                      {n.open_drafts > 0 && <div className="mt-1 text-xs text-primary-ink">{n.open_drafts} {tr(n.open_drafts === 1 ? "טיוטות פתוחות@one" : "טיוטות פתוחות")}</div>}
                     </TableCell>
                     <TableCell className="text-center tabular-nums">{n.round}</TableCell>
                     <TableCell className="font-mono text-xs tabular-nums">
                       {n.last_supplier_offer ? (
                         <>
                           {money(n.last_supplier_offer.unit_price)}
-                          <span className="text-muted-foreground"> · {n.last_supplier_offer.lead_time_days} י׳</span>
+                          <span className="text-muted-foreground"> · {n.last_supplier_offer.lead_time_days} {tr("י׳")}</span>
                         </>
                       ) : (
                         "—"
