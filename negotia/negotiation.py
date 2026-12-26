@@ -38,7 +38,8 @@ class Session:
                  profile: SupplierProfile | None = None, plan=None):
         self.item, self.rules, self.narrator = item, rules, narrator
         self.max_rounds = rules.get("max_rounds", 8)
-        self.sup = SupplierAgent(supplier, item, persona=persona, seed=seed)
+        self.sup = SupplierAgent(supplier, item, persona=persona, seed=seed,
+                                 leave_prob=rules.get("simulation", {}).get("leave_prob", 0.0))
         self.buyer = buyer_cls(item, self.max_rounds, rules.get("urgent_slack_days", 10))
         if self.buyer.learns:
             self.buyer.profile = profile

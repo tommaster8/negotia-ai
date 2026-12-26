@@ -16,3 +16,6 @@ data/archive/
 graphify-out/cache/
 graphify-out/.graphify_*
 graphify-out/manifest.json
+# The graphs are committed compressed (graph.json.gz); unpack with: gunzip -k <folder>/graph.json.gz
+graphify-out/graph.json
+report/graphify-out/graph.json

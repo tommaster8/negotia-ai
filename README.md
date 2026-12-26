@@ -46,10 +46,25 @@ cd web && npm install
 .venv/bin/python -m negotia.experiment --buyers hybrid accept_first --personas all --seeds 3
 ```
 
+סימולציה עקרונית לדוח ההתקדמות: שלושה כפתורים, שני שעונים, 10,000 הרצות וניתוח רגישות. בלי קריאות למודל, פחות מדקה.
+התוצאות נשמרות ב-`results/progress/`, והדוח עצמו ב-`report/progress/`:
+
+```bash
+.venv/bin/python -m negotia.principle_sim
+```
+
 בדיקות:
 
 ```bash
 .venv/bin/python -m pytest -q
+```
+
+### גרפי הידע
+יש שני גרפים של Graphify: `graphify-out/` ממפה את הקוד, ו-`report/graphify-out/` את הדוח המכין ואת המקורות שלו.
+לצפייה פותחים את `graph.html` בדפדפן. קובץ הנתונים נשמר דחוס, ופותחים אותו כך:
+
+```bash
+gunzip -k graphify-out/graph.json.gz report/graphify-out/graph.json.gz
 ```
 
 כדי להפעיל את Claude (ניסוח הודעות וסוכן ה-LLM בלבד), מעתיקים את `.env.example` ל-`.env` ומכניסים מפתח API.
@@ -66,6 +81,7 @@ cd web && npm install
 | `negotia/narrator.py` | הופך החלטה שהתקבלה בקוד להודעה. לא רואה את הגבולות הפרטיים, ולכן לא יכול לחשוף אותם |
 | `negotia/negotiation.py` | פרוטוקול המשא ומתן ושומר הקו האדום |
 | `negotia/decision.py` | דירוג העסקאות ב-TOPSIS והסבר בעברית |
+| `negotia/principle_sim.py` | הסימולציה העקרונית לדוח ההתקדמות: מונטה קרלו, ניתוח רגישות, סימולטור בקובייה והשוואה לכלל של מאמר הדגל (`og_narrator`) |
 | `negotia/experiment.py` | הרצת ניסויים ומדדים |
 | `negotia/live.py` | משא ומתן אמיתי במייל: מדיניות שליחה, תזכורות ו-watcher |
 | `negotia/channels.py` | שליחה וקבלה של מיילים (SMTP ו-IMAP), ותיבת דואר בזיכרון לבדיקות |

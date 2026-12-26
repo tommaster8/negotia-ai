@@ -16,3 +16,5 @@ work/*.log
 graphify-out/.graphify_*
 graphify-out/20*/
 graphify-out/cache/
+*.fdb_latexmk
+*.fls

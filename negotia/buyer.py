@@ -9,6 +9,8 @@ LearningBuyer    - CompetitiveBuyer plus a model of the supplier, learned from e
 CouncilBuyer     - CompetitiveBuyer whose parameters come from the council's plan for the item
                    (council.py); CouncilMemBuyer gives that council the supplier memory.
 LLMBuyer         - baseline: the LLM decides the offers itself from the same guidelines.
+OGBuyer          - the flagship paper's offer generator exactly as published (Xia et al. 2024),
+                   on price only: a baseline to compare the hybrid rules with.
 AcceptFirstBuyer - status-quo baseline: no negotiation, takes the first valid quote.
 """
 from __future__ import annotations
@@ -281,6 +283,21 @@ class CouncilMemBuyer(CouncilBuyer):
     council_memory = True
 
 
+class OGBuyer(Buyer):
+    """The offer generator of OG-Narrator (Xia et al. 2024): in turn t of T it offers
+    (0.5 + 0.5 * t / T) * B and accepts any price at or below that. B, the budget, is the red
+    line. The paper bargains over price only, so delivery is simply asked for by the deadline."""
+
+    name = "og_narrator"
+
+    def respond(self, supplier_offer: Offer, rnd: int, history: List[Turn]) -> Decision:
+        it = self.item
+        price = round((0.5 + 0.5 * rnd / self.max_rounds) * it.red_line_price, 4)
+        if supplier_offer.unit_price <= price and is_within_limits(it, supplier_offer):
+            return "accept", supplier_offer, None
+        return "offer", Offer(price, it.need_by_days), None
+
+
 class AcceptFirstBuyer(Buyer):
     name = "accept_first"
 
@@ -342,4 +359,4 @@ class LLMBuyer(Buyer):
 
 
 BUYERS = {b.name: b for b in (HybridBuyer, CompetitiveBuyer, LearningBuyer, CouncilBuyer, CouncilMemBuyer, LLMBuyer,
-                               AcceptFirstBuyer)}
+                               OGBuyer, AcceptFirstBuyer)}

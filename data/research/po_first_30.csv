@@ -1,0 +1,31 @@
+row,description,family,supplier_type,quantity,currency,net_unit_price,fx_to_usd,catalog_avg_usd,paid_vs_avg_pct,order_date,requested_days,promised_days,actual_days,status,mark
+1,"Hex bolt, Aluminum 2024-T3",Fastener,Manufacturer direct,1063,USD,0.28,1.0,0.3,-6.7,2026-03-26,14,21,39.0,Partially received,synthetic
+2,"Solid rivet, Alloy Steel 4340",Fastener,Manufacturer direct,789,USD,3.2495,1.0,3.5,-7.2,2026-03-26,27,42,55.0,Closed,synthetic
+3,"Washer, Titanium Ti-6Al-4V",Fastener,Manufacturer direct,81,USD,2.88,1.0,3.24,-11.1,2026-03-26,22,22,19.0,Closed,synthetic
+4,"Molded boot, Viton",Heat shrink / sleeving,Distributor,166,USD,2.28,1.0,2.03,12.3,2019-01-26,25,32,43.0,Closed,synthetic
+5,"Tee, Alloy Steel 4130",Hydraulic fitting,Distributor,23,USD,20.07,1.0,24.3,-17.4,2025-04-18,11,8,1.0,Closed,synthetic
+6,"Solid rivet, Alloy Steel 4340",Fastener,Distributor,152,USD,9.3,1.0,7.62,22.0,2025-04-18,43,43,43.0,Closed,synthetic
+7,"Network, Silver palladium",Resistor,Distributor,356,USD,0.05,1.0,0.04,25.0,2025-04-18,28,25,16.0,Closed,synthetic
+8,"Toggle switch, Polyamide PA66",Switch,Distributor,83,USD,289.97,1.0,231.0,25.5,2025-04-18,39,45,76.0,Closed,synthetic
+9,"Polyurethane topcoat, Trivalent chromium",Paint / coating,Manufacturer direct,159,ILS,89.0918,0.27,21.04,14.3,2023-02-04,58,60,97.0,Closed,synthetic
+10,"Conversion coating, Trivalent chromium",Paint / coating,Manufacturer direct,26,ILS,74.0789,0.27,22.74,-12.0,2023-02-04,31,42,38.0,Closed,synthetic
+11,"Conductive adhesive, Polysulfide",Adhesive / sealant,Manufacturer direct,25,ILS,1397.71,0.27,338.0,11.7,2023-02-04,20,35,28.0,Closed,synthetic
+12,"Braided sleeving, Viton",Heat shrink / sleeving,Manufacturer direct,137,ILS,159.1479,0.27,43.68,-1.6,2023-02-04,79,82,81.0,Closed,synthetic
+13,"Grounding stud, Brass",Terminal / lug,Distributor,264,USD,1.1737,1.0,1.11,5.7,2019-03-31,47,63,63.0,Closed,synthetic
+14,"Tee, Aluminum 7075-T73",Hydraulic fitting,Distributor,84,USD,23.332,1.0,18.81,24.0,2019-03-31,35,47,62.0,Closed,synthetic
+15,"Screw, Inconel 718",Fastener,Distributor,52,USD,4.21,1.0,3.61,16.6,2026-09-21,29,61,,Open,synthetic
+16,"Packing, Nitrile NBR",Seal / O-ring,Distributor,47,USD,78.85,1.0,55.78,41.4,2026-09-21,44,69,,Open,synthetic
+17,"Signal relay, Silver alloy contacts",Relay,Distributor,2,USD,765.233,1.0,506.0,51.2,2026-09-21,26,36,26.0,Closed,synthetic
+18,"Grounding stud, Copper",Terminal / lug,Distributor,202,USD,11.0075,1.0,9.25,19.0,2026-09-21,21,37,,Open - Overdue,synthetic
+19,"Thick film chip, Nichrome",Resistor,Distributor,189,USD,0.0588,1.0,0.04,47.0,2026-09-21,80,74,,Open,synthetic
+20,"Screw, Monel 400",Fastener,Manufacturer direct,323,USD,0.2405,1.0,0.19,26.6,2020-04-07,28,40,38.0,Closed,synthetic
+21,"Screw, Monel 400",Fastener,Manufacturer direct,18,USD,0.1666,1.0,0.14,19.0,2020-04-07,25,20,58.0,Closed,synthetic
+22,"Threaded insert, Aluminum 7075-T6",Fastener,Manufacturer direct,93,USD,2.793,1.0,2.14,30.5,2020-04-07,7,9,3.0,Partially received,synthetic
+23,"Memory SRAM, Silicon",Integrated circuit,Distributor,223,ILS,8.9355,0.3,2.89,-7.2,2026-08-02,74,83,,Open - Overdue,synthetic
+24,"Signal relay, Stainless steel case",Relay,Distributor,28,USD,231.01,1.0,119.0,94.1,2022-05-24,22,47,37.0,Closed,synthetic
+25,"Rotary switch, Brass",Switch,Distributor,4,USD,13.88,1.0,13.87,0.1,2022-08-30,23,42,87.0,Closed,synthetic
+26,"Check valve, Aluminum 6061-T6",Valve,Distributor,4,USD,1700.523,1.0,1333.0,27.6,2022-08-30,211,199,192.0,Closed,synthetic
+27,"Solid state relay, Silver alloy contacts",Relay,Distributor,30,USD,133.3168,1.0,87.71,52.0,2022-08-30,24,30,21.0,Closed,synthetic
+28,"Contact pin, Liquid Crystal Polymer",Connector,Distributor,131,USD,3.25,1.0,3.63,-10.5,2022-08-30,30,51,,Cancelled,synthetic
+29,"Hex bolt, Aluminum 2024-T3",Fastener,Distributor,438,USD,5.44,1.0,4.5,20.9,2022-08-30,56,41,40.0,Closed,synthetic
+30,"Wirewound, Silver palladium",Resistor,Distributor,170,USD,0.567,1.0,0.52,9.0,2022-08-30,26,38,32.0,Closed,synthetic

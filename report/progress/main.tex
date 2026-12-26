@@ -1,0 +1,349 @@
+% Progress report. Build: cd report/progress && latexmk -lualatex main.tex
+% Every number comes from report/progress/data/summary.json (python -m negotia.principle_sim).
+\documentclass{../negotia-report}
+\addbibresource{../references.bib}
+\addbibresource{progress.bib}
+% Brand colours
+\definecolor{ngNavy}{HTML}{141414}
+\definecolor{ngBlue}{HTML}{FFE3CC}
+\definecolor{ngOrange}{HTML}{FF5500}
+\definecolor{ngPeach}{HTML}{FFB380}
+\definecolor{ngCream}{HTML}{F4F0E8}
+\definecolor{ngGrey}{HTML}{8C867C}
+\setstretch{1.25}
+% Short report: sections only, plain numbering
+\renewcommand{\thesection}{\arabic{section}}
+\counterwithout{figure}{chapter}\counterwithout{table}{chapter}\counterwithout{equation}{chapter}
+\setcounter{tocdepth}{1}
+\fancypagestyle{ngbody}{\fancyhf{}\renewcommand{\headrulewidth}{0.4pt}
+  \fancyhead[L]{\small סוכן \en{AI} למשא ומתן מול ספקים}\fancyhead[R]{\small דוח התקדמות}
+  \fancyfoot[C]{\small\thepage}}
+\newcommand{\src}[1]{{\par\footnotesize\color{black!65}#1\par}}
+\pgfplotsset{ng/.style={tick label style={font=\footnotesize},label style={font=\footnotesize},
+  title style={font=\small},grid style={black!10},axis line style={black!45},legend style={font=\footnotesize,draw=none}}}
+
+\begin{document}
+\pagestyle{ngbody}
+\begin{center}
+{\large אוניברסיטת בר-אילן, סמינריון מחקרי בניהול טכנולוגיות (\en{5523001})\par}\vspace{0.35cm}
+{\LARGE\bfseries דוח התקדמות\par}\vspace{0.15cm}
+{\Large סוכן \en{AI} אוטונומי למשא ומתן על מחיר וזמן אספקה\par}\vspace{0.35cm}
+מגישים: תום רובין, אפרת רזניק\\
+מנחה אקדמי: ד"ר יורם סגל \quad מנחה מטעם התעשייה האווירית: מר מרום לוין\par
+\end{center}
+
+\section{מה השתנה מאז הדוח המכין}
+
+\begin{table}[H]
+\centering\small
+\caption{שלושה שינויים והסיבה לכל אחד}\label{tab:changes}
+\begin{tabular}{|Y{3.6cm}|Y{4.1cm}|Y{6.2cm}|}
+\hline
+\thead{בדוח המכין כתבנו} & \thead{עכשיו אנחנו מציעים} & \thead{הסיבה} \\ \hline
+מספר הסבבים קבוע, 8 & מספר הסבבים הוא כפתור שמכוונים & הוא הכפתור החזק ביותר במודל (איור~\ref{fig:sens}). אחראי: תום, עד 4.3.2027 \\ \hline
+ספק עוזב רק בסבב האחרון שלו & בכל סבב יש סיכוי של 3\% שספק יעזוב & ספק אמיתי יכול לפרוש גם בלי קשר להצעה. הערך הוא ניחוש. אחראית: אפרת, עד 14.1.2027 \\ \hline
+שלוש רמות אוטונומיה ייבדקו & ברירת המחדל היא הרמה השנייה & היא הורידה את מספר האישורים לפריט מ-23.1 ל-5.3, בלי אף החלטה מחייבת שלא נבדקה. בוצע \\ \hline
+\end{tabular}
+\end{table}
+
+שאלת המחקר לא השתנתה: באיזו מידה ובאילו תנאים סוכן בינה מלאכותית משפר את תוצאות הרכש, לעומת קבלת ההצעה הראשונה.
+
+\section{הפתרון והמודל}
+
+\begin{keybox}[משפט ההבטחה]
+הסימולטור מאפשר לקניין לשנות את הקו האדום, את מספר הספקים ואת מספר הסבבים, ולראות כמה עסקאות נסגרות ובאיזה חיסכון, כדי להחליט באילו גבולות לשלוח את הסוכן.
+\end{keybox}
+
+סוכן ה-\en{AI} הוא הפתרון עצמו. הספק המדומה הוא סוכן שני, שמחליט לפי כללים בקוד. לכן זו סימולציה מבוססת סוכנים~\cite{gao2024abm}, שמריצים בה הגרלות רבות. איור~\ref{fig:blocks} מציג מה נכנס, מה קורה ומה יוצא.
+
+\begin{figure}[H]
+\centering
+\begin{ltr}
+\begin{tikzpicture}[box/.style={draw=black!45,rounded corners,text width=3.9cm,minimum height=2.5cm,align=center,font=\small}]
+  \node[box,fill=ngBlue] (in) at (10,0) {\he{\textbf{קלט}}\\ \he{תרחיש: סוג הספק}\\ \he{שלושה כפתורים}\\ \he{שורת פריט: כמות, מחיר ממוצע, ימים}};
+  \node[box,fill=ngCream] (m) at (5,0) {\he{\textbf{מודל}}\\ \he{כלל ההצעה של הסוכן}\\ \he{כלל הוויתור של הספק}\\ \he{שומר הקו האדום}\\ \he{אקראיות}};
+  \node[box,fill=ngPeach!60] (out) at (0,0) {\he{\textbf{פלט}}\\ \he{עסקאות שנסגרו (\%)}\\ \he{חיסכון במחיר (\%)}\\ \he{המלצה לקניין}};
+  \draw[-Stealth,thick] (in)--(m); \draw[-Stealth,thick] (m)--(out);
+  \draw[-Stealth,dashed,ngOrange,thick] (out.south) -- ++(0,-0.5) -| node[pos=0.25,below,black,font=\footnotesize]{\he{משנים כפתור ומריצים שוב}} (in.south);
+\end{tikzpicture}
+\end{ltr}
+\caption{תרשים הבלוקים של הסימולטור}\label{fig:blocks}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{לוח הבקרה: שלושה כפתורים ושני שעונים}\label{tab:dash}
+\begin{tabular}{|C{1.4cm}|Y{4.0cm}|Y{4.4cm}|C{1.6cm}|C{1.5cm}|}
+\hline
+\thead{סוג} & \thead{שם} & \thead{יחידה} & \thead{טווח} & \thead{בסיס} \\ \hline
+כפתור & קו אדום & \% מעל המחיר הממוצע & \en{5--15} & 10 \\ \hline
+כפתור & ספקים לפריט & מספר ספקים & \en{1--3} & 3 \\ \hline
+כפתור & אורך המשא ומתן & מספר סבבים & \en{5--10} & 8 \\ \hline
+שעון & עסקאות שנסגרו & \% מהפריטים & \en{0--100} & 77.8 \\ \hline
+שעון & חיסכון ממוצע בעסקה & \% מתחת לממוצע & \en{$-$10 to 10} & 4.6 \\ \hline
+\end{tabular}
+\end{table}
+
+המודל המושגי~\cite{robinson2008conceptual} שבאיור~\ref{fig:concept} מסביר איך הכפתורים מזיזים את השעונים. הסוכן מעלה את הצעתו והספק מוריד את שלו, עד שהן נפגשות. קו אדום גבוה מרחיב את אזור ההסכמה, אך מאפשר לשלם יותר. ספקים נוספים יוצרים תחרות. סבבים נוספים נותנים לספק זמן לוותר, אבל גם מגדילים את הסיכוי שיעזוב.
+
+\begin{figure}[H]
+\centering
+\begin{ltr}
+\begin{tikzpicture}[box/.style={draw=black!45,rounded corners,text width=2.6cm,minimum height=1.05cm,align=center,font=\small},
+  v/.style={font=\footnotesize,fill=white,inner sep=1.5pt}]
+  \node[box,fill=ngBlue] (red) at (10.6,2.2) {\he{קו אדום}};
+  \node[box,fill=ngBlue] (sup) at (10.6,0) {\he{ספקים לפריט}};
+  \node[box,fill=ngBlue] (rnd) at (10.6,-2.2) {\he{מספר סבבים}};
+  \node[box,fill=ngCream] (buy) at (5.3,1.6) {\he{הצעת הסוכן}};
+  \node[box,fill=ngCream] (sel) at (5.3,-1.6) {\he{הצעת הספק}};
+  \node[box,fill=ngPeach!60] (deal) at (0,1.6) {\he{עסקה נסגרת}};
+  \node[box,fill=ngPeach!60] (sav) at (0,-1.6) {\he{חיסכון}};
+  \draw[-Stealth] (red)--node[v]{\he{מגביל}}(buy); \draw[-Stealth] (sup)--node[v]{\he{מוזיל}}(sel);
+  \draw[-Stealth] (rnd)--node[v]{\he{מאריך}}(sel); \draw[-Stealth] (buy)--node[v]{\he{סוגרת}}(deal);
+  \draw[-Stealth] (sel)--node[v,pos=0.45]{\he{סוגרת}}(deal); \draw[-Stealth] (sel)--node[v]{\he{קובעת}}(sav);
+\end{tikzpicture}
+\end{ltr}
+\caption{המודל המושגי: שבע תיבות ופועל ליד כל חץ}\label{fig:concept}
+\end{figure}
+
+\begin{itemize}
+\item \textbf{הנחות:} לספק יש מחיר מינימום שהוא לא ירד ממנו; ארבעת סוגי הספקים שכיחים באותה מידה.
+\item \textbf{הפשטות:} הספק מחליט לפי כלל קבוע ולא לפי מצב רוח; כל הסכומים בדולרים.
+\item \textbf{מחוץ למודל:} איכות המשלוח, עלות הובלה ומשא ומתן על תנאי תשלום.
+\end{itemize}
+
+\section{הנתונים}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{מלאי הנתונים. הכוכבית מסמנת את הנתון החשוב ביותר}\label{tab:inv}
+\begin{tabular}{|Y{4.6cm}|C{1.8cm}|Y{7.4cm}|}
+\hline
+\thead{הנתון} & \thead{מצב} & \thead{מקור, ומה עושים} \\ \hline
+היסטוריית הזמנות & יש & קובץ סינתטי של 75,000 שורות~\cite{cots2026po} \\ \hline
+מחיר ממוצע וכמות לפריט & יש & עמודות באותו קובץ \\ \hline
+ימים מבוקשים ומובטחים & יש & מחושבים מהתאריכים בקובץ \\ \hline
+$\star$ מהלך המשא ומתן, סבב אחרי סבב & חסר & לא מתועד בקובץ. ראיון עם איש רכש \\ \hline
+פריטים וספקים מאושרים & חסר & בקשה לארגון, בגרסה מוסווית \\ \hline
+מחיר מטרה וקו אדום לפריט & חלקי & נגזרים כאחוז קבוע. נדרש אישור הארגון \\ \hline
+מחיר שוק אמיתי & חלקי & נבדק פריט אחד באתר ציבורי~\cite{mcfarlane2026rivet} \\ \hline
+זמן האספקה הקצר ביותר & חסר & הונח כ-60\% מהימים המבוקשים \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\scriptsize\setlength{\tabcolsep}{3.5pt}
+\caption{עשר השורות הראשונות בקובץ ההזמנות (כל השורות סינתטיות). העמודות הכתומות נכנסות לסימולטור}\label{tab:rows}
+\begin{tabular}{|C{0.5cm}|Y{3.6cm}|C{1.0cm}|C{1.3cm}|C{1.35cm}|C{1.35cm}|C{1.1cm}|C{1.1cm}|Y{1.9cm}|}
+\hline
+\thead{\#} & \thead{הפריט} & \cellcolor{ngPeach}\textbf{כמות} & \thead{מחיר ששולם} & \cellcolor{ngPeach}\textbf{ממוצע (\en{\$})} & \thead{פער (\%)} & \cellcolor{ngPeach}\textbf{ימים ביקשו} & \thead{ימים הובטחו} & \thead{תקלה או חוסר} \\ \hline
+1 & \en{Hex bolt, aluminum} & 1063 & \en{\$0.28} & 0.30 & \en{$-$6.7} & 14 & 21 & הגיע חלקית \\ \hline
+2 & \en{Solid rivet, steel} & 789 & \en{\$3.25} & 3.50 & \en{$-$7.2} & 27 & 42 & -- \\ \hline
+3 & \en{Washer, titanium} & 81 & \en{\$2.88} & 3.24 & \en{$-$11.1} & 22 & 22 & -- \\ \hline
+4 & \en{Molded boot, Viton} & 166 & \en{\$2.28} & 2.03 & \en{+12.3} & 25 & 32 & מחיר מ-2019 \\ \hline
+5 & \en{Tee, steel} & 23 & \en{\$20.07} & 24.30 & \en{$-$17.4} & 11 & 8 & סופק תוך יום \\ \hline
+6 & \en{Solid rivet, steel} & 152 & \en{\$9.30} & 7.62 & \en{+22.0} & 43 & 43 & -- \\ \hline
+7 & \en{Resistor network} & 356 & \en{\$0.05} & 0.04 & \en{+25.0} & 28 & 25 & עיגול לסנט \\ \hline
+8 & \en{Toggle switch} & 83 & \en{\$289.97} & 231.00 & \en{+25.5} & 39 & 45 & -- \\ \hline
+9 & \en{Polyurethane topcoat} & 159 & \en{89.09 ILS} & 21.04 & \en{+14.3} & 58 & 60 & מטבע אחר \\ \hline
+10 & \en{Conversion coating} & 26 & \en{74.08 ILS} & 22.74 & \en{$-$12.0} & 31 & 42 & מטבע אחר \\ \hline
+\end{tabular}
+\end{table}
+
+העמודה "פער" משווה את המחיר ששולם, בדולרים, למחיר הממוצע בקטלוג. היא אינה נכנסת לסימולטור, אלא משמשת להשוואה. בשורה 7 עיגול של סנט אחד יוצר פער של 25\%, ולכן פריטים זולים ייבדקו לפי מחיר למאה יחידות. שורות 9 ו-10 הומרו לפי השער שבקובץ. הקובץ המקורי נשמר ללא שינוי.
+
+כשהרצנו את עשר השורות בסימולטור, 100 פעמים כל אחת, נסגרו כ-51\% מהן, במחיר נמוך בכ-1.2\% מהממוצע. בקובץ המחיר ששולם בהן היה גבוה ב-4.5\% מהממוצע. שיעור הסגירה נמוך בגלל ההנחה על זמן האספקה הקצר ביותר: כשהמועד המבוקש ארוך ממנו פי 2.5, נסגרות 80\%.
+
+\begin{notebox}[\textcolor{black}{תוכנית ב' ומגבלות}]
+אם לא נקבל תיעוד של מהלכי משא ומתן, נבקש מאיש רכש שלושה ערכים לכל סוג ספק: הכי מעט, בדרך כלל והכי הרבה, ונגריל מהטווח. אם גם זה לא יתאפשר, נישאר עם טווחים בדויים ומסומנים. הקובץ סינתטי, ולכן אסור להסיק ממנו כמה הארגון משלם בפועל~\cite{gebru2021datasheets}. הוא מתאים לבדיקת השיטה בלבד.
+\end{notebox}
+
+\section{הדגמה ראשונה}
+
+\subsection*{מאמר הדגל על הנתונים שלנו}
+
+במאמר הדגל~\cite{xia2024bargaining} כלל קבוע קובע את המחיר, $p_t=(0.5+0.5\,t/t_m)B$, ומודל השפה רק מנסח. מימשנו את הכלל בסימולטור, כשהקו האדום הוא התקציב $B$. באיור~\ref{fig:flag} שני הגרפים זה ליד זה.
+
+\begin{figure}[H]
+\centering
+\begin{ltr}
+\begin{tikzpicture}
+\begin{axis}[ng,name=a,ybar,width=8.6cm,height=5.6cm,bar width=10pt,ymin=0,ymax=100,ymajorgrids,
+  title={\he{המאמר: שלושה מודלי שפה}},ylabel={\he{עסקאות שנסגרו (\%)}},
+  symbolic x coords={Mixtral,Yi-34B,Llama-2-70b},xtick=data,enlarge x limits=0.25,
+  nodes near coords,every node near coord/.append style={font=\scriptsize,/pgf/number format/.cd,fixed,precision=1}]
+\addplot[fill=ngGrey!60,draw=none] coordinates {(Mixtral,31.8) (Yi-34B,33.7) (Llama-2-70b,47.4)};
+\addplot[fill=ngOrange,draw=none] coordinates {(Mixtral,76.0) (Yi-34B,89.6) (Llama-2-70b,85.5)};
+\end{axis}
+\begin{axis}[ng,at={(a.south east)},anchor=south west,xshift=0.9cm,ybar,width=5.8cm,height=5.6cm,bar width=16pt,ymin=0,ymax=100,ymajorgrids,
+  title={\he{אצלנו: ספק אחד, 2,000 הרצות}},symbolic x coords={sim},xtick=\empty,enlarge x limits=0.6,
+  nodes near coords,every node near coord/.append style={font=\scriptsize}]
+\addplot[fill=ngGrey!60,draw=none] coordinates {(sim,18.4)};
+\addplot[fill=ngOrange,draw=none] coordinates {(sim,81.4)};
+\end{axis}
+\fill[ngGrey!60] (1.6,-1.25) rectangle (1.9,-0.95); \node[anchor=west,font=\footnotesize] at (1.95,-1.1) {\he{בלי כלל המחיר}};
+\fill[ngOrange] (6.2,-1.25) rectangle (6.5,-0.95); \node[anchor=west,font=\footnotesize] at (6.55,-1.1) {\he{עם כלל המחיר}};
+\end{tikzpicture}
+\end{ltr}
+\caption{שיעור העסקאות בלי כלל המחיר ואיתו. משמאל: שורטט מחדש לפי טבלה 4 במאמר, במקרים שבהם התקציב גבוה מהעלות. מימין: הסימולטור שלנו}\label{fig:flag}
+\end{figure}
+
+\textbf{הדומה:} בשני המקרים כלל מחיר קבוע מעלה מאוד את שיעור העסקאות. \textbf{השונה:} במאמר נקודת המוצא היא מודל שפה שמתמקח, ואצלנו היא קניין שמקבל את ההצעה הראשונה אם היא בגבולות. בנוסף, הכלל של המאמר עוסק במחיר בלבד, ולכן אף עסקה שלו לא עמדה אצלנו גם במחיר המטרה וגם בזמן המטרה.
+
+\subsection*{סימולטור בקובייה}
+
+קובייה אחת קובעת את מחיר המינימום של הספק (88, 94 או 106) והשנייה את מחיר הפתיחה (108, 115 או 125), באחוזים מהמחיר הממוצע. המחיר הוא המינימום ועוד רבע מהפער. עסקה נסגרת עד 110. הערכים בדויים.
+
+\begin{table}[H]
+\centering\small
+\caption{עשרה סבבים (ההטלות הוגרלו במחשב, זרע 8)}\label{tab:dice}
+\begin{tabular}{|C{2.6cm}|*{10}{C{0.78cm}|}}
+\hline
+\thead{סבב} & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 & 10 \\ \hline
+\thead{הטלות} & \en{2,3} & \en{4,2} & \en{2,6} & \en{1,1} & \en{2,2} & \en{5,2} & \en{4,6} & \en{1,4} & \en{4,4} & \en{4,4} \\ \hline
+\thead{מחיר (\%)} & 94.8 & 97.5 & 97.3 & 93.0 & 93.0 & 106.5 & 101.8 & 94.8 & 99.3 & 99.3 \\ \hline
+\thead{נסגרה?} & כן & כן & כן & כן & כן & כן & כן & כן & כן & כן \\ \hline
+\end{tabular}
+\end{table}
+
+הממוצע הוא 97.7, המינימום 93.0 והמקסימום 106.5. ההפתעה: בעשרה סבבים כל העסקאות נסגרו, אבל ב-10,000 סבבים 11\% מהן נכשלו. עשר הרצות הסתירו את הסיכון.
+
+\subsection*{עשרת אלפים הרצות}
+
+\begin{figure}[H]
+\centering
+\begin{ltr}
+\begin{tikzpicture}
+\begin{axis}[ng,ybar,bar shift=0pt,bar width=9pt,width=13.5cm,height=5.4cm,xmin=-11,xmax=11,ymin=0,ymajorgrids,
+  xlabel={\he{חיסכון לעומת המחיר הממוצע (\%). ערך שלילי: שולם יותר מהממוצע}},ylabel={\he{\% מההרצות}},
+  legend pos=north west,legend cell align=left]
+\addplot[fill=ngGrey!70,draw=none] table[x expr=\thisrow{saving}+0.5,y=accept_first,col sep=comma] {data/histogram.csv};
+\addlegendentry{\he{ההצעה הראשונה}}
+\addplot[fill=ngOrange,draw=none,fill opacity=0.85] table[x expr=\thisrow{saving}+0.5,y=hybrid_comp,col sep=comma] {data/histogram.csv};
+\addlegendentry{\he{הסוכן}}
+\end{axis}
+\end{tikzpicture}
+\end{ltr}
+\caption{התפלגות החיסכון בעסקאות שנסגרו, מתוך 10,000 הרצות לכל דרך פעולה}\label{fig:hist}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{ltr}
+\begin{tikzpicture}
+\begin{axis}[ng,name=s,xbar,width=7.0cm,height=5.4cm,bar width=11pt,xmin=0,xmax=40,xmajorgrids,
+  title={\he{בכמה כל כפתור מזיז את הסגירה}},xlabel={\he{נקודות אחוז}},ytick={1,2,3,4,5},
+  yticklabels={\he{קו אדום},\he{סיכוי לעזיבה},\he{מחיר מטרה},\he{ספקים לפריט},\he{סבבים}},
+  nodes near coords,every node near coord/.append style={font=\scriptsize,/pgf/number format/.cd,fixed,fixed zerofill,precision=1}]
+\addplot[fill=ngOrange,draw=none] coordinates {(3.35,1) (11.45,2) (15.7,3) (21.6,4) (32.7,5)};
+\end{axis}
+\begin{axis}[ng,at={(s.south east)},anchor=south west,xshift=1.3cm,width=6.6cm,height=5.4cm,xmin=3.7,xmax=10.3,ymin=0,ymax=100,ymajorgrids,xtick={4,...,10},
+  title={\he{אורך המשא ומתן}},xlabel={\he{מספר סבבים}},ylabel={\%}]
+\addplot[ngOrange,very thick,mark=*] coordinates {(4,68.1) (5,70.5) (6,90.8) (7,93.8) (8,78.3) (9,68.0) (10,61.1)};
+\node[font=\footnotesize,anchor=south] at (axis cs:9.3,72) {\he{נסגרו}};
+\addplot[ngNavy,very thick,dashed,mark=square*,mark options={solid}] coordinates {(4,0) (5,0.1) (6,2.2) (7,7.2) (8,22.1) (9,33.5) (10,42.4)};
+\node[font=\footnotesize,anchor=south] at (axis cs:5.6,8) {\he{בשני היעדים}};
+\end{axis}
+\end{tikzpicture}
+\end{ltr}
+\caption{ניתוח רגישות, 2,000 הרצות לכל נקודה. מימין: עסקאות שנסגרו, ופריטים שעמדו גם במחיר המטרה וגם בזמן המטרה}\label{fig:sens}
+\end{figure}
+
+הקו האדום נראה ככפתור חשוב, אך הוא הזיז את הסגירה ב-3.4 נקודות בלבד. החזק ביותר הוא מספר הסבבים, והשפעתו אינה בכיוון אחד: עד 7 סבבים נסגרות יותר עסקאות, ואחר כך פחות. הסיבה היא שהסוכן פותח את המרווח עד הקו האדום רק בשני הסבבים האחרונים, וחלק מהספקים עוזבים לפני כן: 23\% מהם ב-7 סבבים, ו-63\% ב-10.
+
+\begin{keybox}[מסקנה למנהל]
+הסוכן סגר 78\% מהרכישות, לעומת 29\% בקבלת ההצעה הראשונה. החיסכון הממוצע שלו היה 4.6\% מתחת למחיר הממוצע, במקום תשלום של 7.7\% מעליו. ב-3.4\% מהרכישות הוא עדיין שילם מעל הממוצע. לפריט שחייבים לסגור כדאי לקבוע 7 סבבים, ולפריט שבו המחיר והזמן חשובים יותר, 9 או 10.
+\end{keybox}
+
+\section{ביקורת ובדיקה}
+
+ההסתייגויות נוסחו בעזרת סוכן \en{AI} בתפקיד צוות אדום.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{שלוש ההסתייגויות החזקות והתשובה לכל אחת}\label{tab:red}
+\begin{tabular}{|Y{5.4cm}|Y{8.6cm}|}
+\hline
+\thead{ההסתייגות} & \thead{התשובה} \\ \hline
+הכלל הפשוט של מאמר הדגל סוגר יותר עסקאות מהסוכן שלכם & \textbf{נכון, וזה שינה את התוכנית.} הוא סגר 90.6\% לעומת 77.8\%. אבל בשני היעדים יחד הוא עמד ב-0\%, והסוכן ב-22.6\%. לכן נכוון מחדש את מספר הסבבים \\ \hline
+הסיכוי שספק יעזוב, 3\% לסבב, הומצא & \textbf{נכון, וזו מגבלה.} בטווח של 0\% עד 8\% שיעור הסגירה יורד מ-81.2\% ל-69.8\%. הוא נשאר גבוה בהרבה מנקודת המוצא. הערך ייבדק בראיון \\ \hline
+המחירים בסימולטור אינם אמיתיים & \textbf{בדקנו, וזה כמעט לא משפיע על האחוזים.} המסמרת הראשונה עולה באתר ציבורי כ-0.029 דולר, ואנחנו הנחנו 0.09. עם המחיר האמיתי החיסכון היה 5.2\% במקום 5.1\% \\ \hline
+\end{tabular}
+\end{table}
+
+\textbf{אימות: האם בנינו נכון?} בסבב 4 מתוך 8 הכלל של המאמר צריך להציע $0.75B$. החישוב ביד והקוד נתנו אותה תוצאה. בקו אדום שנמוך ב-30\% מהממוצע לא נסגרה אף עסקה, וכך גם כשהספק תמיד עוזב. ב-30,000 הרצות לא הייתה אף עסקה מעל הקו האדום.
+
+\textbf{תיקוף: האם בנינו את הדבר הנכון?}~\cite{sargent2013verification} כאן התוצאה חלשה יותר. המחיר שהנחנו למסמרת גבוה פי 3.1 מהמחיר הציבורי, ולכן אסור לצטט מהסימולטור סכומים בדולרים. בנוסף, ההצעה הראשונה של הספק המדומה גבוהה בחציון ב-14.6\% מהממוצע, ואילו בקובץ ההזמנות המחיר ששולם גבוה ב-8.1\%. ייתכן שהספקים שלנו קשוחים מדי, וייתכן שהמחיר בקובץ הוא כבר אחרי מיקוח. שני המקורות סינתטיים, ולכן נדרש איש רכש.
+
+\begin{table}[H]
+\centering\small
+\caption{תיעוד ההרצה, לפי עקרונות \en{STRESS}~\cite{monks2019stress}}\label{tab:stress}
+\begin{tabular}{|Y{3.4cm}|Y{10.4cm}|}
+\hline
+\thead{מה רושמים} & \thead{הערך} \\ \hline
+טווחים ומקור & מינימום הספק: \en{82--97\%} מהממוצע ועוד מרווח של \en{1--8\%}; פתיחה: \en{8--25\%} מעל הממוצע, ועוד סטייה אקראית. הכול בדוי \\ \hline
+מספר הרצות & 10,000 לכל דרך פעולה, 2,000 לכל נקודת רגישות \\ \hline
+יציבות & שיעור הסגירה: 90\% ב-10 הרצות, 83\% ב-100, 78.9\% ב-1,000 ו-77.8\% ב-10,000 \\ \hline
+זרע אקראיות & 8 \\ \hline
+קוד & \en{\texttt{python -m negotia.principle\_sim}} \\ \hline
+\end{tabular}
+\end{table}
+
+\section{תוכנית עבודה}
+
+טבלה~\ref{tab:plan} מחליפה את מספרי השבועות שבדוח המכין בתאריכים. סמסטר ב' נפתח ב-1.3.2027 ומסתיים ב-25.6.2027.
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{עשר משימות: חמש במחקר (מ) וחמש ביישום (י). הנתיב הקריטי מסומן}\label{tab:plan}
+\begin{tabular}{|C{0.8cm}|Y{4.4cm}|C{1.1cm}|C{1.3cm}|C{1.2cm}|Y{3.9cm}|}
+\hline
+\thead{קוד} & \thead{המשימה} & \thead{אחראי} & \thead{עד} & \thead{תלויה ב} & \thead{הסתיימה כאשר} \\ \hline
+\cellcolor{ngPeach}מ1 & לראיין איש רכש על סבבים, ויתור ועזיבה & אפרת & 14.1.27 & & יש שלושה ערכים לכל סוג ספק \\ \hline
+מ2 & לקבל קובץ מוסווה של פריטים וספקים מאושרים & אפרת & 28.1.27 & & הקובץ נטען בלי שגיאה \\ \hline
+מ3 & לאסוף מחיר ציבורי לעשרה פריטים & אפרת & 4.2.27 & & לכל פריט יש מחיר, מקור ותאריך \\ \hline
+\cellcolor{ngPeach}י1 & להחליף את טווחי הספק בטווחים מהראיון & תום & 11.2.27 & מ1 & 500 הרצות בלי שגיאה \\ \hline
+\cellcolor{ngPeach}י2 & לכוון את מספר הסבבים ואת מועד פתיחת המרווח & תום & 4.3.27 & י1 & 90\% סגירה ו-20\% בשני היעדים, או הסבר למה לא \\ \hline
+י3 & להוסיף למסך המחקר שלושה כפתורים ושני שעונים & תום & 18.3.27 & י1 & שינוי כפתור מזיז את השעונים \\ \hline
+\cellcolor{ngPeach}י4 & להריץ 10,000 הרצות על נתוני הארגון & תום & 8.4.27 & י2, מ2 & התוצאות והזרע שמורים \\ \hline
+\cellcolor{ngPeach}מ4 & להשוות חמישה פריטים למחיר ידוע & אפרת & 6.5.27 & י4, מ3 & הסטייה חושבה ונרשמה \\ \hline
+י5 & לנהל משא ומתן מלא בתיבת דואר של הצוות & תום & 13.5.27 & י2 & מבקשת מחיר ועד המלצה \\ \hline
+\cellcolor{ngPeach}מ5 & לענות על ההשערות ולכתוב דוח סופי & שנינו & 17.6.27 & מ4, י5 & לכל השערה יש תשובה ומספר \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{ltr}
+% x = weeks from 27.12.2026; 25 weeks to 20.6.2027
+\begin{tikzpicture}[x=0.48cm,y=0.44cm,every node/.style={font=\footnotesize}]
+  \foreach \x/\l in {0.7/1.27,5.1/2.27,9.1/3.27,13.6/4.27,17.9/5.27,22.3/6.27} {\draw[black!25] (\x,0.2)--(\x,-10); \node[anchor=south west,inner sep=1pt] at (\x,0.2) {\l};}
+  \foreach \r/\l in {1/מ1,2/מ2,3/מ3,4/י1,5/י2,6/י3,7/י4,8/מ4,9/י5,10/מ5} {\node[anchor=east] at (-0.2,-\r+0.5) {\he{\l}};}
+  \newcommand{\gb}[4]{\fill[#4,rounded corners=1.5pt] (#2,-#1+0.2) rectangle (#3,-#1+0.8);}
+  \gb{1}{0.7}{2.6}{ngOrange} \gb{2}{0.7}{4.6}{ngGrey!60} \gb{3}{2.6}{5.6}{ngGrey!60}
+  \gb{4}{2.6}{6.6}{ngOrange} \gb{5}{6.6}{9.6}{ngOrange} \gb{6}{9.1}{11.6}{ngGrey!60}
+  \gb{7}{9.6}{14.6}{ngOrange} \gb{8}{14.6}{18.6}{ngOrange} \gb{9}{14.6}{19.6}{ngGrey!60} \gb{10}{18.6}{24.6}{ngOrange}
+\end{tikzpicture}
+\end{ltr}
+\caption{לוח הזמנים. בכתום: הנתיב הקריטי, מ1, י1, י2, י4, מ4, מ5. עיכוב באחת מהן דוחה את הסיום}\label{fig:gantt}
+\end{figure}
+
+\section{נספח \en{AI} ומקורות}
+
+\begin{table}[H]
+\centering\footnotesize
+\caption{שימוש בסוכן \en{AI} (\en{Claude}) בדוח הזה}\label{tab:ai}
+\begin{tabular}{|Y{4.2cm}|Y{4.6cm}|Y{5.2cm}|}
+\hline
+\thead{מה ביקשנו} & \thead{איך זה נבדק} & \thead{מה תוקן} \\ \hline
+לממש את כלל המחיר של מאמר הדגל & חישוב ביד של סבב 4 ובדיקה אוטומטית & לא נדרש תיקון \\ \hline
+ניתוח רגישות & הרצה של כל ערך בין 4 ל-10 סבבים & הגרסה הראשונה השוותה רק בין הקצוות, והסתירה שהשיא הוא באמצע \\ \hline
+שלוש הסתייגויות על המודל & כל אחת נבדקה בהרצה & נוספה מגבלה: הכלל הפשוט סוגר יותר, ולכן מספר הסבבים יכוון מחדש \\ \hline
+לנסח את הדוח & כל מספר הושווה לקובץ התוצאות & ההסבר לשיעור הסגירה הנמוך בעשר השורות הוחלף אחרי בדיקה בהרצה \\ \hline
+\end{tabular}
+\end{table}
+
+\noindent הקוד: \en{\url{https://github.com/tommaster8/negotia-ai}}\\ גרף הידע: \en{\url{https://github.com/tommaster8/negotia-ai-graph}}
+
+\begin{otherlanguage}{english}\raggedright\small\printbibliography[heading=none]\end{otherlanguage}
+\end{document}

@@ -62,7 +62,13 @@ BEAT_MARGIN = 0.01  # a supplier that wants the deal tries to come in 1% under t
 
 
 class SupplierAgent:
-    def __init__(self, supplier: Supplier, item: Item, persona: str | None = None, seed: int = 0):
+    def __init__(self, supplier: Supplier, item: Item, persona: str | None = None, seed: int = 0,
+                 leave_prob: float = 0.0):
+        """leave_prob: chance per round that the supplier breaks off for its own reasons, whatever
+        the offer. 0 (the default) keeps the supplier fully rule-based."""
+        self.leave_prob = leave_prob
+        # A stream of its own, so the hidden parameters do not depend on leave_prob.
+        self._leave_rng = _rng("leave", supplier.supplier_id, item.sku, persona or supplier.persona, str(seed))
         self.supplier = supplier
         self.item = item
         self.persona = persona or supplier.persona
@@ -123,6 +129,8 @@ class SupplierAgent:
         """React to a buyer offer: ('accept', offer) | ('offer', counter) | ('walk_away', None).
         cites: a competing offer the buyer mentioned."""
         hp = self.params
+        if self.leave_prob and self._leave_rng.random() < self.leave_prob:
+            return "walk_away", None
         if cites is not None:
             self.competing_price = min(cites.unit_price, self.competing_price or cites.unit_price)
         lead = self.feasible_lead(offer.lead_time_days)
